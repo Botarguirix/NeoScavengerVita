@@ -163,10 +163,9 @@ int main() {
             SceUID id = sceKernelAllocMemBlock("sonda2", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, mb * 1024 * 1024, nullptr);
             if (id >= 0) { best = mb; sceKernelFreeMemBlock(id); break; }
         }
-        // Margen para vitaGL: 36 MB (antes 20). Volcado del 25-11 al guardar: "Cannot allocate physical memory from
-        // [ScePhyMemPartGame]" pidiendo 16 MB con solo 15,4 MB libres. La zona ya no se llena (se sueltan imagenes del
-        // paquete al pasar del 85 %), asi que es mejor dejar mas memoria al sistema.
-        unsigned arenaMB = best > 52 ? best - 36 : 0;
+        // (Probado 25-11: dejar 36 MB en vez de 20 aqui no cambia nada; vitaGL se queda con lo que sobre. El margen
+        // que importa es el ram_threshold de vglInitExtended, mas abajo.)
+        unsigned arenaMB = best > 36 ? best - 20 : 0;
         void* base = nullptr;
         if (arenaMB) {
             SceUID id = sceKernelAllocMemBlock("pixeles", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, arenaMB * 1024 * 1024, nullptr);
@@ -176,7 +175,12 @@ int main() {
         platform::logf("[memoria] DMR: %s (+%d MB) | mayor bloque libre %u MB | zona de pixeles %u MB\n",
                        grownMB ? "ampliada" : "sin ampliar", grownMB, best, arenaMB);
     }
-    vglInitExtended(0, W, H, 2 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    // vitaGL mapea a la GPU (memoria fisica ya asignada) toda la RAM libre menos ram_threshold. El heap de newlib y la
+    // zona de pixeles se respaldan con memoria fisica al tocarlos por primera vez: con solo 2 MB libres, al crecer el
+    // heap (crear el menu tras "SAVE & QUIT") el sistema no encontraba un bloque fisico de 16 MB y cerraba el juego
+    // (volcados del 25-11: "Cannot allocate physical memory from [ScePhyMemPartGame]", hilo en GUIValues::Initialize).
+    // La reserva de RAM de vitaGL estaba casi sin usar (las texturas van en VRAM): se dejan 48 MB para el juego.
+    vglInitExtended(0, W, H, 48 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_TRUE);
     memReport("tras vglInit");
 
