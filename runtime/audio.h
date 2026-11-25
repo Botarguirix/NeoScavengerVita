@@ -28,6 +28,7 @@ struct Voice {
     int loops = 0;                         // repeticiones que quedan (play(..., loops))
     std::atomic<float> vol{1}, pan{0};
     std::atomic<bool> stop{false}, done{false};
+    std::atomic<bool> ready{true};         // false mientras el hilo cargador lee el MP3 (el mezclador la ignora)
     std::atomic<int64_t> playedFrames{0};  // muestras de salida reproducidas (posicion del canal)
     bool started = false;
 
@@ -60,7 +61,7 @@ struct Mixer {
         { std::lock_guard<std::mutex> g(m); list = voices; }
         for (auto& vp : list) {
             Voice& v = *vp;
-            if (v.done) continue;
+            if (v.done || !v.ready.load(std::memory_order_acquire)) continue;
             if (v.stop) { v.done = true; continue; }
             if (!v.started) {
                 v.started = true; v.restart();
@@ -107,8 +108,13 @@ inline Mixer& mixer() { static Mixer mx; return mx; }
 
 // Bytes de un MP3 (del paquete de datos). Los efectos cortos (< 256 KB) se guardan en cache; la musica se lee al
 // reproducirla y se libera al terminar.
+inline std::unordered_map<std::string, Bytes>& loadCache() { static std::unordered_map<std::string, Bytes> c; return c; }
+inline Bytes cached(const std::string& path) {  // solo el hilo del juego
+    auto it = loadCache().find(path);
+    return it != loadCache().end() ? it->second : nullptr;
+}
 inline Bytes load(const std::string& path, bool (*readFile)(const std::string&, std::string&)) {
-    static std::unordered_map<std::string, Bytes> cache;
+    auto& cache = loadCache();
     auto it = cache.find(path);
     if (it != cache.end()) return it->second;
     auto s = std::make_shared<std::string>();

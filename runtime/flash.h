@@ -4,6 +4,7 @@
 // únicamente si se ejecuta algo que de verdad lo necesita.
 #pragma once
 #include <functional>
+#include <pthread.h>
 #include "as3rt.h"
 #include "pixalloc.h"
 #include "lz4lite.h"
@@ -928,12 +929,38 @@ struct Sound : EventDispatcher {
         SoundChannel* ch = new SoundChannel();
         ch->soundTransform = st;
         ch->startMs = startMs;
-        audio::Bytes b = mp3Path.empty() ? nullptr : audio::load(mp3Path, platform::readFile);
-        if (getenv("NEOS_AUDIOLOG")) platform::log("[audio]", "play %s desde %.0f ms, bucles %d: %s", mp3Path.c_str(), startMs, (int)loops, b ? "ok" : "NO ENCONTRADO");
-        if (!b) { ch->completeSent = true; return ch; }
-        if (!lengthKnown) { lengthKnown = true; length = audio::lengthMs(b); }
+        if (mp3Path.empty()) { ch->completeSent = true; return ch; }
         auto v = std::make_shared<audio::Voice>();
-        v->mp3 = b; v->skipMs = startMs; v->loops = loops;
+        v->skipMs = startMs; v->loops = loops;
+        audio::Bytes b = audio::cached(mp3Path);
+        if (b) v->mp3 = b;
+        else {
+            // Musica (no esta en la cache de efectos): se lee en un hilo aparte. Antes se leia entera (varios MB) y se
+            // recorrian todas sus tramas para la duracion en el hilo del juego: ~0,5 s al entrar en la partida.
+            // Leccion de Valdis Story (hilo cargador para audio). La duracion se calcula solo si se pide (get_length).
+            // Los efectos cortos siguen siendo sincronos (load los guarda en cache).
+            v->ready = false;
+            std::string path = mp3Path;
+            if (platform::pakFileSize(path) < 256 * 1024) { b = audio::load(path, platform::readFile); v->mp3 = b; v->ready = true; if (!b) { ch->completeSent = true; return ch; } }
+            else {
+                // pthread directo (std::thread no esta habilitado en el newlib de VitaSDK: lanza std::system_error)
+                struct Job { std::shared_ptr<audio::Voice> v; std::string path; };
+                auto* job = new Job{v, path};
+                auto fn = [](void* p) -> void* {
+                    std::unique_ptr<Job> j((Job*)p);
+                    auto s = std::make_shared<std::string>();
+                    if (platform::readFile(j->path, *s)) j->v->mp3 = s; else j->v->done = true;
+                    j->v->ready.store(true, std::memory_order_release);
+                    return nullptr;
+                };
+                pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 64 * 1024);
+                pthread_t th;
+                if (pthread_create(&th, &at, fn, job) == 0) pthread_detach(th);
+                else fn(job);  // sin hilo: sincrono
+                pthread_attr_destroy(&at);
+            }
+        }
+        if (getenv("NEOS_AUDIOLOG")) platform::log("[audio]", "play %s desde %.0f ms, bucles %d", mp3Path.c_str(), startMs, (int)loops);
         if (st) { v->vol = (float)st->volume; v->pan = (float)st->pan; }
         ch->voice = v;
         audio::mixer().add(v);

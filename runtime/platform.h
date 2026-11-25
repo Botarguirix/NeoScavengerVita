@@ -120,6 +120,13 @@ inline bool readFile(const std::string& rel, std::string& out) {
     std::fclose(f);
     return ok;
 }
+// Tamano de un archivo del paquete sin leerlo (SIZE_MAX si no esta)
+inline size_t pakFileSize(const std::string& rel) {
+    DataPak& pk = dataPak();
+    if (!pk.f) return SIZE_MAX;
+    auto it = pk.idx.find(pakKey(rel));
+    return it != pk.idx.end() && it->second.type == 0 ? (size_t)it->second.stored : SIZE_MAX;
+}
 inline bool fileExists(const std::string& rel) {
     if (dataPak().f && dataPak().idx.count(pakKey(rel))) return true;  // (imagenes incluidas)
     FILE* f = std::fopen(resolve(rel).c_str(), "rb"); if (f) std::fclose(f); return f != nullptr;

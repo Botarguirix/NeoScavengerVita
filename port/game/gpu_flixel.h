@@ -10,7 +10,7 @@
 namespace gpu {
 
 struct Tex { GLuint id = 0; uint32_t version = 0; int w = 0, h = 0; uint32_t* mem = nullptr; uint32_t lastFrame = 0; };
-struct Stats { size_t uploads = 0, uploadBytes = 0, textures = 0, texBytes = 0, cmds = 0, quads = 0, batches = 0; };
+struct Stats { size_t uploads = 0, uploadBytes = 0, textures = 0, texBytes = 0, cmds = 0, quads = 0, batches = 0, deferredUploads = 0; };
 inline std::unordered_map<flash::BitmapData*, Tex>& cache() { static std::unordered_map<flash::BitmapData*, Tex> c; return c; }
 inline Stats& stats() { static Stats s; return s; }
 inline uint32_t& frameNo() { static uint32_t f = 0; return f; }
@@ -45,7 +45,19 @@ inline Tex* texFor(flash::BitmapData* b) {
         t.w = b->width; t.h = b->height; t.version = 0;
         stats().textures++; stats().texBytes += (size_t)t.w * t.h * 4;
     } else glBindTexture(GL_TEXTURE_2D, t.id);
+    // Subidas repartidas entre fotogramas (leccion de Valdis: 7,5-17,8 ms por textura de hasta 4 MB): una textura que
+    // YA existe y ha cambiado se puede dibujar un fotograma con su contenido anterior si este fotograma ya subio 3 MB.
+    // Las nuevas se suben siempre (sin ellas no hay nada que dibujar).
+    static uint32_t budgetFrame = 0; static size_t budgetBytes = 0;
+    if (budgetFrame != frameNo()) { budgetFrame = frameNo(); budgetBytes = 0; }
+    const size_t texSize = (size_t)t.w * t.h * 4;
+    if (t.version != b->version && t.version != 0 && budgetBytes + texSize > (3u << 20) && budgetBytes > 0) {
+        stats().deferredUploads++;
+        t.lastFrame = frameNo();
+        return &t;
+    }
     if (t.version != b->version) {
+        budgetBytes += texSize;
         b->ensure();
         if (b->px.size() >= (size_t)t.w * t.h) {
             if (t.mem) {
