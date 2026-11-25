@@ -38,7 +38,10 @@ void as3_trace_statics();
 extern "C" {
 // Heap de newlib: el juego no tiene recolector, asi que necesita la mayor parte de la RAM (con DMR).
 // Medido en la consola: ~232 MB libres al arrancar; el heap se reserva antes que vitaGL, que se queda con el resto
-unsigned int _newlib_heap_size_user = 208u * 1024u * 1024u;
+// Leccion de Valdis (heap = pico medido + margen; el resto, al sistema). Medido 25-11 en la Vita: pico tomado por
+// newlib 157,3 MB (partida + SAVE & QUIT). Con 208 MB quedaban 14 MB libres y SAVE & QUIT fallaba al pedir 16 MB de
+// memoria fisica ("Cannot allocate physical memory from [ScePhyMemPartGame]").
+unsigned int _newlib_heap_size_user = 184u * 1024u * 1024u;
 unsigned int sceLibcHeapSize = 4u * 1024u * 1024u;
 // Pila grande: el codigo traducido y el dibujo de la lista de visualizacion son recursivos
 unsigned int sceUserMainThreadStackSize = 4u * 1024u * 1024u;
@@ -58,10 +61,12 @@ static void memReport(const char* tag) {
     sceKernelGetFreeMemorySize(&info);
     struct mallinfo mi = mallinfo();
     auto& b = flash::bmpStats();
-    platform::logf("[memoria] %s: heap usado %.1f MB de %u MB | libre usuario %.1f MB, CDRAM %.1f MB | vitaGL VRAM libre %.1f MB | "
+    // mi.arena = lo que newlib ha tomado del sistema (maximo historico: el heap no devuelve memoria). Leccion de Valdis:
+    // ajustar _newlib_heap_size_user a este pico + margen y dejar el resto al sistema/vitaGL.
+    platform::logf("[memoria] %s: heap usado %.1f MB (pico tomado %.1f MB) de %u MB | libre usuario %.1f MB, CDRAM %.1f MB | vitaGL VRAM libre %.1f MB, RAM libre %.1f MB | "
                 "bitmaps %u creados, %u PNG, %.1f MB pixeles (%.1f MB liberados)\n",
-                tag, mi.uordblks / 1048576.0, _newlib_heap_size_user >> 20, info.size_user / 1048576.0, info.size_cdram / 1048576.0,
-                vglMemFree(VGL_MEM_VRAM) / 1048576.0, b.created, b.decoded, b.bytes / 1048576.0, b.freed / 1048576.0);
+                tag, mi.uordblks / 1048576.0, mi.arena / 1048576.0, _newlib_heap_size_user >> 20, info.size_user / 1048576.0, info.size_cdram / 1048576.0,
+                vglMemFree(VGL_MEM_VRAM) / 1048576.0, vglMemFree(VGL_MEM_RAM) / 1048576.0, b.created, b.decoded, b.bytes / 1048576.0, b.freed / 1048576.0);
     std::fflush(stdout);
 }
 

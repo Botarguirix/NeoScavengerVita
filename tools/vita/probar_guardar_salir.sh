@@ -16,5 +16,5 @@ echo "== habilidades";        tap 112 34 3; tap 185 58 3; tap 480 188 8; tap 480
 echo "== elegir respuesta";   tap 95 265 4; tap 480 300 6; shot 4_respuesta
 echo "== confirmar x3";       tap 755 273 20; shot 5_encuentro2; tap 755 273 20; shot 6_encuentro3; tap 755 273 20; tap 755 273 20; tap 755 273 25; shot 7_mapa
 echo "== mover y fin de turno"; tap 680 190 15; shot 8_mover; tap 920 15 25; shot 9_fin_turno
-echo "== Main Menu"; tap 37 17 6; shot 10_main_menu; echo "== SAVE & QUIT"; tap 470 127 15; shot 11_save_quit; $A app close NEOS00001 >/dev/null; sleep 3; $A fs move "$D/game.log" "$D/log_$TAG.txt" >/dev/null; $A fs download "$D/log_$TAG.txt" "$OUT/log_$TAG.txt" >/dev/null
+echo "== Main Menu"; tap 37 17 10; shot 10_main_menu; echo "== SAVE & QUIT"; tap 470 127 20; shot 11_save_quit; tap 470 127 20; shot 12_tras_segundo_toque; $A app close NEOS00001 >/dev/null; sleep 3; $A fs move "$D/game.log" "$D/log_$TAG.txt" >/dev/null; $A fs download "$D/log_$TAG.txt" "$OUT/log_$TAG.txt" >/dev/null
 echo "== listo"
