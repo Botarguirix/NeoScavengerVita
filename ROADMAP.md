@@ -78,6 +78,13 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 | F8 | ✅ (25-11) **60 fps en la Vita**: menú 59,9 fps (lógica 1,1 ms) y mapa 59,9 fps (lógica 7,4 ms, subida 0,8 ms). El original declara `nFPS = 60` y Flixel avanza en pasos de 1/60 s: a 30 fps hacía dos pasos de lógica por fotograma dibujado; ahora se presenta cada vblank (`kVblanksPorFotograma`). Dibujo por lotes por textura (con textura blanca para los rectángulos); son ~80 cuadros por fotograma, no 4800 (las cifras del log son por 2 s). Quedan las pausas del recolector (~0,45 s cada pocas transiciones) | 60 fps en menú y mapa |
 | F9 | ⬜ Recolector incremental o con menos objetos vivos (245.000) para quitar los tirones de ~0,45 s | Sin fotogramas > 50 ms en 10 min de juego |
 
+**Lecciones de Valdis Story aplicables (revisado 25-11)**, en orden:
+1. **Heap a la medida del pico medido.** Valdis reserva 108 MB de heap con un pico de 88 y deja el resto a vitaGL (`vglInitExtended(..., 16 MB, ...)`); nosotros reservamos 208 MB de heap + 72 MB de zona sin medir el pico real. Medir `mallinfo().arena` (lo que newlib ha pedido al sistema, el máximo histórico) en la carga, la partida y SAVE & QUIT, y ajustar heap/zona a pico + margen. Candidato principal para el cierre en SAVE & QUIT (memoria física).
+2. **Hilo cargador en el núcleo 2** (Valdis: leer un wav costaba 30–250 ms y congelaba el juego): mover a segundo plano la apertura de la música (`FlxSound.play` ~0,5 s al entrar en la partida) y la lectura/descompresión de imágenes del paquete.
+3. **Repartir subidas de texturas entre fotogramas** (7,5–17,8 ms por textura de hasta 4 MB).
+4. **El mezclador nunca bloquea el hilo principal**; límite de voces (Valdis: 64).
+5. **Pruebas largas con el agente** como Valdis (74 min con botones al azar, 0 cuelgues; métrica «% de fotogramas perdidos» por pantalla): convertir `probar_partida.sh`/`probar_guardar_salir.sh` en una sesión larga con informe de fotogramas perdidos y volcados.
+
 **VPK de pruebas `port/memtest` (NEOS00002)**, medido 24-11: `fread` 2,9 MB/s frente a `sceIoRead` 10,6–13,6 MB/s; LZ4 114–157 MB/s; las 1052 imágenes `x2_` son 277 de los 391 MB; texturas base en BGRA8 = 84 MB VRAM + 32 MB RAM, en RGBA4444 = 58 MB (caben en VRAM); comprimir DXT5 en la consola tarda 33 s (habría que hacerlo en `mkdatapak`).
 
 ## Fase G — Mods de NexusMods (hito 10)
