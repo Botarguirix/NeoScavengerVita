@@ -259,11 +259,33 @@ template <class T> void mark(const std::vector<T>& v) { for (auto& x : v) mark(x
 // Raices de la aplicacion (estaticos generados, escenario...): se llaman en cada recoleccion
 inline std::vector<std::function<void()>>& rootFns() { static std::vector<std::function<void()>> r; return r; }
 inline bool& enabled() { static bool e = false; return e; }
-struct Stats { size_t collections = 0, lastFreed = 0, lastLive = 0; double lastMs = 0; };
+struct Stats { size_t collections = 0, lastFreed = 0, lastLive = 0; double lastMs = 0, markMs = 0, sweepMs = 0; };
+// Reloj de la aplicacion para medir las fases (lo pone flash.h)
+inline double (*&clockFn())() { static double (*f)() = nullptr; return f; }
 inline Stats& stats() { static Stats s; return s; }
 // Antes de borrar: el runtime lo usa para quitar sus punteros sin dueno (listas de diagnostico)
 inline std::vector<std::function<void()>>& preSweep() { static std::vector<std::function<void()>> r; return r; }
-inline size_t collect() {
+// Muertos pendientes de borrar. Tras el marcado el juego ya no puede alcanzarlos, asi que borrarlos por partes entre
+// fotogramas es seguro (ningun destructor del runtime quita su objeto de una lista viva; preSweep ya purgo las debiles).
+inline std::vector<Object*>& garbage() { static std::vector<Object*> g; return g; }
+inline size_t& garbagePos() { static size_t p = 0; return p; }
+// Borra pendientes durante budgetMs (< 0: todos). Devuelve true si no queda ninguno.
+inline bool sweepStep(double budgetMs) {
+    auto& g = garbage(); size_t& i = garbagePos();
+    if (g.empty()) return true;
+    const double end = budgetMs >= 0 && clockFn() ? clockFn()() + budgetMs : -1;
+    while (i < g.size()) {
+        for (size_t stop = std::min(g.size(), i + 64); i < stop; i++) delete g[i];
+        if (end >= 0 && clockFn()() >= end) break;
+    }
+    if (i < g.size()) return false;
+    g.clear(); i = 0;
+    return true;
+}
+// deferSweep: no borrar ahora; la aplicacion llama a sweepStep() en los fotogramas siguientes
+inline size_t collect(bool deferSweep = false) {
+    sweepStep(-1);
+    const double t0 = clockFn() ? clockFn()() : 0;
     epoch()++;
     auto& h = heap();
     for (Object* o : h) if (o->__gcPinned) markObj(o);
@@ -271,12 +293,15 @@ inline size_t collect() {
     auto& w = work();
     while (!w.empty()) { Object* o = w.back(); w.pop_back(); curTracer() = o; o->__trace(); }
     curTracer() = nullptr;
+    const double t1 = clockFn() ? clockFn()() : 0;
     for (auto& f : preSweep()) f();
     size_t freed = 0, n = 0;
-    std::vector<Object*> dead;
+    auto& dead = garbage();
     for (Object* o : h) { if (o->__gcMark == epoch()) h[n++] = o; else dead.push_back(o); }
     h.resize(n);
-    for (Object* o : dead) { delete o; freed++; }
+    freed = dead.size();
+    if (!deferSweep) sweepStep(-1);
+    stats().markMs = t1 - t0; stats().sweepMs = (clockFn() ? clockFn()() : 0) - t1;
     stats().collections++; stats().lastFreed = freed; stats().lastLive = n;
     return freed;
 }

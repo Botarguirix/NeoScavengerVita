@@ -381,7 +381,7 @@ int main() {
                 platform::logf("[lento] logica %.0f ms: camaras %.0f | cola de eventos (cargas) %.0f | enterFrame (juego) %.0f | audio+ajustes %.0f | recolector %.0f%s\n",
                                p5 - p0, p1 - p0, p2 - p1, p3 - p2, p4 - p3, p5 - p4, gcRan ? " (paso)" : "");
             if (gcRan && as3::gc::stats().lastMs > 20)
-                platform::logf("[CPU-bound] recolector: %.1f ms (%u objetos vivos, %u liberados)\n", as3::gc::stats().lastMs, as3::gc::stats().lastLive, as3::gc::stats().lastFreed);
+                platform::logf("[CPU-bound] recolector: %.1f ms (marcar %.1f, borrar %.1f; %u objetos vivos, %u liberados)\n", as3::gc::stats().lastMs, as3::gc::stats().markMs, as3::gc::stats().sweepMs, (unsigned)as3::gc::stats().lastLive, as3::gc::stats().lastFreed);
         } catch (const as3::Thrown& t) {
             platform::logf("[juego] excepcion AS3 sin capturar (fotograma %d): %s\n", totalFrames, as3::toString(t.value).str().c_str());
         }

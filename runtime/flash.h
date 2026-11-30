@@ -1198,6 +1198,8 @@ inline size_t& gcMinNewPixelBytes() { static size_t v = 24u << 20; return v; }
 inline bool gcAfterFrame(int everyN) {
     static int n = 0;
     static size_t pixAtLast = 0;
+    as3::gc::clockFn() = []() { return (double)platform::nowMs(); };
+    as3::gc::sweepStep(3.0);  // borrado repartido de la pasada anterior
     if (!as3::gc::enabled() || ++n < everyN || !pendingQueue().empty()) return false;
     size_t newObjs = as3::gc::heap().size() - std::min(as3::gc::heap().size(), as3::gc::stats().lastLive);
     size_t newPix = bmpStats().bytes - std::min(bmpStats().bytes, pixAtLast);
@@ -1206,9 +1208,10 @@ inline bool gcAfterFrame(int everyN) {
     if (++sinceCheck >= 30) { sinceCheck = 0; presion = gcPressure() && gcPressure()(); }
     if (!presion && newObjs < gcMinNewObjects() && newPix < gcMinNewPixelBytes()) return false;
     pixAtLast = bmpStats().bytes;
+    const bool apurado = presion;  // sin memoria: borrar todo ya
     n = 0; presion = false;
     double t0 = platform::nowMs();
-    as3::gc::collect();
+    as3::gc::collect(!apurado);
     as3::gc::stats().lastMs = platform::nowMs() - t0;
     return true;
 }

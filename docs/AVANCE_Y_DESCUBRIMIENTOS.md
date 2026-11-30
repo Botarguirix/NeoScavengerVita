@@ -8,7 +8,7 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 | Área | Estado |
 |---|---|
 | Menú, partida nueva, despertar, mapa, mover, fin de turno | Probado en la Vita con el agente |
-| Fotogramas por segundo | 59,9 en menú y mapa; tirones de ~0,45 s cuando pasa el recolector |
+| Fotogramas por segundo | 59,9 en menú y mapa; tirones de ~0,34 s cuando pasa el recolector |
 | Carga de datos | ~28 s (objetivo ≤ 10 s) |
 | Entrada a la partida (NEW GAME) | ~4,4 s (objetivo ≤ 2 s) |
 | Guardado | Autoguardado al terminar turno y CONTINUE verificados |
@@ -72,6 +72,14 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 - Música en un hilo cargador y re-subidas de texturas limitadas a 3 MB por fotograma (idea de Valdis Story): la
   entrada apenas cambió (4,49 → 4,39 s).
 
+### Recolector (30-11)
+- Antes: en cada pasada normal, ~270 ms de marcado y ~130 ms de borrado (~245.000 objetos vivos, ~80.000 muertos),
+  cada 40-50 s en partida. La primera pasada: 1351 ms (1160 de borrado).
+- Borrado repartido (3 ms por fotograma; completo si falta memoria): primera pasada **321 ms**, normales **325-345 ms**.
+  Pico del heap 139,2 -> 140,7 MB; fps medio en partida sin cambios (57,4).
+- Quedan ~270 ms de marcado y ~63 ms de compactar la lista (más `preSweep`). Repartir el marcado entre fotogramas exige
+  barreras de escritura; marcar en paralelo en varios núcleos, con el juego detenido, no.
+
 ### Medir sin engañarse
 - El desglose de memoria que añadí se ejecutaba 10 veces durante la carga y la subió de 28 a 33 s.
 - El perfilador en la consola no puede reservar memoria ni escribir el log desde el hilo muestreador.
@@ -89,7 +97,7 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 
 ## 5. Siguiente
 
-1. Tirones del recolector (~0,45 s, ~245.000 objetos vivos).
+1. Tirones del recolector (~0,34 s): marcado en paralelo y/o pasadas más espaciadas.
 2. Prueba larga con el agente contando fotogramas perdidos y volcados.
 3. Revisar otros accesos a `null` que Flash tolera (combate, comercio, fabricación).
 4. Carga (28 s) y entrada a la partida (4,4 s).
