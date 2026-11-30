@@ -45,7 +45,7 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 | # | Paso | Hecho cuando |
 |---|---|---|
 | C1 | ✅ Táctil frontal en la Vita: toque = clic, mover = arrastrar, pulsación larga = clic derecho (menú contextual del juego) | En la Vita: pulsar NEW GAME y arrastrar un objeto con el dedo |
-| C2 | ✅ Stick izquierdo = cursor con zona muerta del 28 % (sin deriva al 25 %, probado con el agente); ✕ = clic | Menú navegado solo con mando, sin deriva en reposo |
+| C2 | ✅ Stick izquierdo = cursor con zona muerta del 37 % (derecho 13 %), a la medida del drift; sin deriva confirmado por el usuario el 30-11; ✕ = clic | Menú navegado solo con mando, sin deriva en reposo |
 | C3 | ✅ Stick derecho = flechas del juego (mover el mapa); un dedo atrás = arrastrar el mapa (`MoveCamera`). Dos dedos atrás (cursor fino) sin probar | Desplazar el mapa sin tocar la pantalla |
 | C4 | 🔶 △ y pulsación larga = clic derecho → **menú contextual del propio juego**. Probado en PC (Take/Drop, Use, Destroy); en la Vita llega el clic derecho, falta verlo sobre un objeto | Consumir, equipar y soltar un objeto desde el menú |
 | C5 | 🔶 L = inventario (I), R = fin de turno (ESPACIO), ○ = volver (TAB), □ = rebuscar (E), START = menú (F1): atajos del propio juego. L, R y ○ probados en la Vita | Tabla de controles final verificada en la consola |

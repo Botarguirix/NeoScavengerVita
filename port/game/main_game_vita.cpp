@@ -50,7 +50,7 @@ static const char* kDir = "ux0:data/neoscavvita/";
 static const int W = 960, H = 544;
 static const unsigned kVblanksPorFotograma = 1;  // 1 = 60 fps, 2 = 30 fps
 // Zonas muertas de los sticks (docs/CONTROLES_VITA.md): ajustables entre 15 % y 40 % segun el desgaste de cada consola
-static const float kStickDead = 0.28f, kStickOuter = 0.93f;
+static const float kStickDead = 0.37f, kStickOuter = 0.89f;  // stick izquierdo; medidas del 30-11 mas abajo
 
 static double nowMs() { return sceKernelGetProcessTimeWide() / 1000.0; }
 
@@ -342,9 +342,10 @@ int main() {
                     break;
                 case T_LARGO: if (!t) tst = T_LIBRE; break;  // esperar a que se levante el dedo
             }
-            // stick izquierdo = cursor. Zona muerta radial AGRESIVA (28 %): los sticks de la Vita se desgastan y sin ella
-            // el cursor se va solo. Se reescala el recorrido util (28 %-93 %) a 0-1 y la zona exterior (>93 %) cuenta como
-            // inclinacion maxima, para que un stick gastado alcance la velocidad tope. Curva cuadratica: fino al inclinar poco.
+            // stick izquierdo = cursor. Zona muerta radial a la medida del drift medido en la consola del usuario (30-11):
+            // reposo entre 22 % y 34,7 % hacia la izquierda (crudo x 85..100). 37 % lo cubre con ~3 unidades de margen.
+            // El extremo derecho solo llega al 89,8 % (crudo 242): desde el 89 % cuenta como inclinacion maxima.
+            // Curva cuadratica: fino al inclinar poco.
             float lx = (pad.lx - 128) / 127.0f, ly = (pad.ly - 128) / 127.0f;
             float mag = std::sqrt(lx * lx + ly * ly);
             if (mag > kStickDead) {

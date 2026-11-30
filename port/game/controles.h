@@ -9,8 +9,8 @@
 
 namespace controles {
 
-// Zonas muertas: las mismas que el cursor (radial agresiva)
-constexpr float kDead = 0.28f, kOuter = 0.93f;
+// Zona muerta radial del stick derecho: drift medido el 30-11 hasta el 9 % en reposo; 13 % lo cubre con margen
+constexpr float kDead = 0.13f;
 
 // Codigos de tecla de Flash (flash.ui.Keyboard)
 enum : uint32_t { K_TAB = 9, K_SPACE = 32, K_LEFT = 37, K_UP = 38, K_RIGHT = 39, K_DOWN = 40, K_E = 69, K_I = 73, K_F1 = 112 };

@@ -34,7 +34,7 @@ Zonas: el 15 % exterior del área activa del panel (x 0–1919, y 108–889, med
 ## Mando
 | Control | Acción | Equivale en el original a | Probado en la Vita |
 |---|---|---|---|
-| **Stick izquierdo** | Mover el cursor (zona muerta 28 %, curva cuadrática) | Mover el ratón | ✅ sin deriva al 25 % |
+| **Stick izquierdo** | Mover el cursor (zona muerta 37 %, curva cuadrática) | Mover el ratón | ✅ sin deriva (30-11) |
 | **Stick derecho** | Mover el mapa | Flechas / WASD | ✅ |
 | **Cruceta** | Cursor fino (1 px; mantenida acelera a 4 px) | — | ⬜ |
 | **✕** | Clic izquierdo | Clic | ✅ llega |
@@ -48,10 +48,10 @@ Zonas: el 15 % exterior del área activa del panel (x 0–1919, y 108–889, med
 
 ### Zonas muertas de los sticks
 Los sticks de la Vita no vuelven exactamente al centro y tienen algo de ruido, así que sin zona muerta el cursor o el mapa se desplazan solos.
-- **Zona muerta radial del 28 %** en cada stick (valores 0–255 con centro 128: se ignora todo lo que esté a menos de ~36 unidades del centro). Es agresiva a propósito: los sticks de la Vita se desgastan y con menos el cursor se va solo. Radial, no por eje, para que las diagonales no se "enganchen" a los ejes.
-- **Reescalado tras la zona muerta:** el recorrido útil (28 %–93 %) se lleva a 0–1, de modo que el movimiento arranca suave justo al salir de la zona muerta, sin salto.
+- **Zona muerta radial por stick**, medida el 30-11 en la consola del usuario: **izquierdo 37 %** (reposaba entre 22 % y 34,7 % hacia la izquierda) y **derecho 13 %** (reposo hasta 9 %). Confirmado por el usuario: quietos al soltar. El margen es pequeño; otra consola o más desgaste pueden pedir otros valores. Radial, no por eje, para que las diagonales no se "enganchen" a los ejes.
+- **Reescalado tras la zona muerta (stick izquierdo):** el recorrido útil (37 %–89 %) se lleva a 0–1, de modo que el movimiento arranca suave justo al salir de la zona muerta, sin salto.
 - **Curva de respuesta cuadrática** para el cursor del stick izquierdo: precisión al inclinar poco y velocidad al inclinar del todo. El stick derecho (mapa/desplazamiento) usa respuesta lineal.
-- **Zona exterior del 93 %:** por encima se considera inclinación máxima, para que todos los sticks lleguen a la velocidad tope aunque estén algo gastados.
+- **Zona exterior del 89 % (stick izquierdo):** por encima se considera inclinación máxima (su extremo derecho solo llegaba al 89,8 %).
 - Ajustable en Opciones del port (15 %–40 %), por si una consola tiene los sticks más desgastados.
 
 Las asignaciones de **L, R y □** se confirmarán contra los botones reales del juego al revisarlo en marcha; si el original no tiene una acción equivalente, el botón no hace nada (no se inventan reglas).
