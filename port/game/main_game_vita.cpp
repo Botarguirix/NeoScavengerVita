@@ -38,9 +38,8 @@ void as3_trace_statics();
 extern "C" {
 // Heap de newlib: el juego no tiene recolector, asi que necesita la mayor parte de la RAM (con DMR).
 // Medido en la consola: ~232 MB libres al arrancar; el heap se reserva antes que vitaGL, que se queda con el resto
-// Leccion de Valdis (heap = pico medido + margen; el resto, al sistema). Medido 25-11 en la Vita: pico tomado por
-// newlib 157,3 MB (partida + SAVE & QUIT). Con 208 MB quedaban 14 MB libres y SAVE & QUIT fallaba al pedir 16 MB de
-// memoria fisica ("Cannot allocate physical memory from [ScePhyMemPartGame]").
+// Leccion de Valdis (heap = pico medido + margen; el resto, al sistema). Pico tomado por newlib medido en la Vita:
+// 139-160 MB (partida, SAVE & QUIT y CONTINUE). Este ajuste NO era la causa del cierre en SAVE & QUIT (ver as3rt.h).
 unsigned int _newlib_heap_size_user = 184u * 1024u * 1024u;
 unsigned int sceLibcHeapSize = 4u * 1024u * 1024u;
 // Pila grande: el codigo traducido y el dibujo de la lista de visualizacion son recursivos
@@ -168,8 +167,6 @@ int main() {
             SceUID id = sceKernelAllocMemBlock("sonda2", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, mb * 1024 * 1024, nullptr);
             if (id >= 0) { best = mb; sceKernelFreeMemBlock(id); break; }
         }
-        // (Probado 25-11: dejar 36 MB en vez de 20 aqui no cambia nada; vitaGL se queda con lo que sobre. El margen
-        // que importa es el ram_threshold de vglInitExtended, mas abajo.)
         unsigned arenaMB = best > 36 ? best - 20 : 0;
         void* base = nullptr;
         if (arenaMB) {
@@ -180,11 +177,8 @@ int main() {
         platform::logf("[memoria] DMR: %s (+%d MB) | mayor bloque libre %u MB | zona de pixeles %u MB\n",
                        grownMB ? "ampliada" : "sin ampliar", grownMB, best, arenaMB);
     }
-    // vitaGL mapea a la GPU (memoria fisica ya asignada) toda la RAM libre menos ram_threshold. El heap de newlib y la
-    // zona de pixeles se respaldan con memoria fisica al tocarlos por primera vez: con solo 2 MB libres, al crecer el
-    // heap (crear el menu tras "SAVE & QUIT") el sistema no encontraba un bloque fisico de 16 MB y cerraba el juego
-    // (volcados del 25-11: "Cannot allocate physical memory from [ScePhyMemPartGame]", hilo en GUIValues::Initialize).
-    // La reserva de RAM de vitaGL estaba casi sin usar (las texturas van en VRAM): se dejan 48 MB para el juego.
+    // vitaGL se queda con la RAM libre menos ram_threshold: se dejan 48 MB al sistema (las texturas van en VRAM).
+    // Se subio de 2 MB mientras se investigaba el cierre en SAVE & QUIT; no era la causa y no se ha medido si hace falta.
     vglInitExtended(0, W, H, 48 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_TRUE);
     memReport("tras vglInit");

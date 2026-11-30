@@ -79,7 +79,7 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 | F9 | ⬜ Recolector incremental o con menos objetos vivos (245.000) para quitar los tirones de ~0,45 s | Sin fotogramas > 50 ms en 10 min de juego |
 
 **Lecciones de Valdis Story aplicables (revisado 25-11)**, en orden:
-1. **Heap a la medida del pico medido.** Valdis reserva 108 MB de heap con un pico de 88 y deja el resto a vitaGL (`vglInitExtended(..., 16 MB, ...)`); nosotros reservamos 208 MB de heap + 72 MB de zona sin medir el pico real. Medir `mallinfo().arena` (lo que newlib ha pedido al sistema, el máximo histórico) en la carga, la partida y SAVE & QUIT, y ajustar heap/zona a pico + margen. Candidato principal para el cierre en SAVE & QUIT (memoria física).
+1. **Heap a la medida del pico medido.** Valdis reserva 108 MB de heap con un pico de 88 y deja el resto a vitaGL (`vglInitExtended(..., 16 MB, ...)`); nosotros reservamos 208 MB de heap + 72 MB de zona sin medir el pico real. Medir `mallinfo().arena` (lo que newlib ha pedido al sistema, el máximo histórico) en la carga, la partida y SAVE & QUIT, y ajustar heap/zona a pico + margen. Hecho: heap de 184 MB. **No** era la causa del cierre en SAVE & QUIT: fue una lectura de `null` en `eachValue` (corregida y probada en la Vita el 30-11; ver `docs/AVANCE_Y_DESCUBRIMIENTOS.md`).
 2. **Hilo cargador en el núcleo 2** (Valdis: leer un wav costaba 30–250 ms y congelaba el juego): mover a segundo plano la apertura de la música (`FlxSound.play` ~0,5 s al entrar en la partida) y la lectura/descompresión de imágenes del paquete.
 3. **Repartir subidas de texturas entre fotogramas** (7,5–17,8 ms por textura de hasta 4 MB).
 4. **El mezclador nunca bloquea el hilo principal**; límite de voces (Valdis: 64).

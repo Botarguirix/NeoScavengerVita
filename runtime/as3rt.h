@@ -1119,8 +1119,10 @@ inline std::vector<Any> eachValue(const Any& obj) {
 }
 template <class T, class = std::enable_if_t<std::is_base_of<Object, T>::value>>
 std::vector<Any> eachValue(T* o) { return eachValue(Any((Object*)o)); }
-template <class T> std::vector<Any> eachValue(Vector<T>* v) { std::vector<Any> r; for (auto& x : v->v) r.push_back(Any(x)); return r; }
-template <class T> std::vector<Any> eachKey(Vector<T>* v) { std::vector<Any> r; for (size_t i = 0; i < v->v.size(); i++) r.push_back(Any((double)i)); return r; }
+// En AS3 "for each" / "for in" sobre null no hace nada (sin esta comprobacion se cerraba el juego en SAVE & QUIT:
+// GUIInventoryWound.destroy recorre vectores de imagenes que pueden ser null)
+template <class T> std::vector<Any> eachValue(Vector<T>* v) { std::vector<Any> r; if (v) for (auto& x : v->v) r.push_back(Any(x)); return r; }
+template <class T> std::vector<Any> eachKey(Vector<T>* v) { std::vector<Any> r; if (v) for (size_t i = 0; i < v->v.size(); i++) r.push_back(Any((double)i)); return r; }
 
 // ----- construcción de literales
 inline Array* arrayOf(std::initializer_list<Any> l) { Array* a = new Array(); a->v.assign(l.begin(), l.end()); return a; }
