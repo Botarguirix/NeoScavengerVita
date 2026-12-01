@@ -8,7 +8,7 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 | Área | Estado |
 |---|---|
 | Menú, partida nueva, despertar, mapa, mover, fin de turno | Probado en la Vita con el agente |
-| Fotogramas por segundo | 59,9 en menú y mapa; tirones de ~0,34 s cuando pasa el recolector |
+| Fotogramas por segundo | 59,9 en menú y mapa; tirones de ~0,24 s cuando pasa el recolector |
 | Carga de datos | ~28 s (objetivo ≤ 10 s) |
 | Entrada a la partida (NEW GAME) | ~4,4 s (objetivo ≤ 2 s) |
 | Guardado | Autoguardado al terminar turno y CONTINUE verificados |
@@ -80,6 +80,12 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 - Quedan ~270 ms de marcado y ~63 ms de compactar la lista (más `preSweep`). Repartir el marcado entre fotogramas exige
   barreras de escritura; marcar en paralelo en varios núcleos, con el juego detenido, no.
 
+- **Marcado en paralelo** (`runtime/gcpar.h`, principal + 2 ayudantes, juego detenido): pasadas normales **215-290 ms**
+  (marcado 150-210 ms, antes ~270). 10 pasadas con partida y SAVE & QUIT sin cierres. En PC, 8/8 pasadas marcan lo mismo
+  que en un hilo (`NEOS_GCHILOS=2 NEOS_GCCHECK=1`; solo arranque y menú).
+- **`thread_local` no sirve en la Vita:** es emulado y, con la biblioteca de hilos "inactiva", todos los hilos comparten
+  la variable. La primera versión se cerró en la 1.ª pasada. Cada hilo se reconoce por el tramo de su pila.
+
 ### Medir sin engañarse
 - El desglose de memoria que añadí se ejecutaba 10 veces durante la carga y la subió de 28 a 33 s.
 - El perfilador en la consola no puede reservar memoria ni escribir el log desde el hilo muestreador.
@@ -97,7 +103,7 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 
 ## 5. Siguiente
 
-1. Tirones del recolector (~0,34 s): marcado en paralelo y/o pasadas más espaciadas.
+1. Tirones del recolector (~0,24 s): pasadas más espaciadas o menos objetos vivos.
 2. Prueba larga con el agente contando fotogramas perdidos y volcados.
 3. Revisar otros accesos a `null` que Flash tolera (combate, comercio, fabricación).
 4. Carga (28 s) y entrada a la partida (4,4 s).

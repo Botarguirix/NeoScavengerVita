@@ -100,6 +100,8 @@ static LONG WINAPI sehDump(EXCEPTION_POINTERS* ep) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// NEOS_GCHILOS=n: marcado del recolector con n hilos de ayuda (como en la Vita)
+static const bool gGcHilos = [] { if (const char* e = getenv("NEOS_GCHILOS")) as3::gc::parallel().helpers = atoi(e); as3::gc::verify() = getenv("NEOS_GCCHECK") != nullptr; return true; }();
 int main(int argc, char** argv) {
     AddVectoredExceptionHandler(1, sehDump);
     setvbuf(stdout, nullptr, _IONBF, 0);

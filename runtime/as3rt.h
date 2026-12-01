@@ -6,6 +6,9 @@
 // sin recolector de basura (los objetos no se liberan; ver ROADMAP "memoria"), cierres capturan por copia.
 #pragma once
 #include <algorithm>
+#include <atomic>
+#include <pthread.h>
+#include <unistd.h>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -237,11 +240,26 @@ namespace gc {
 inline Object*& curTracer() { static Object* c = nullptr; return c; }
 inline bool& trackParents() { static bool t = false; return t; }
 inline std::unordered_map<Object*, Object*>& parents() { static std::unordered_map<Object*, Object*> p; return p; }
+// Pila de marcado del hilo actual (nullptr = hilo principal, usa work()). SIN thread_local: en la Vita es emulado y,
+// con la biblioteca de hilos "inactiva" de VitaSDK, todos los hilos comparten la variable (cierre en la 1.a pasada,
+// 30-11). Cada ayudante se reconoce por el tramo de su propia pila de ejecucion.
+constexpr int kMaxHelpers = 3;
+constexpr uintptr_t kStackWindow = 32 * 1024;  // sus __trace() apenas anidan (herencia de clases)
+struct HelperSlot { uintptr_t lo = 0; std::vector<Object*>* stack = nullptr; };
+inline HelperSlot gHelperSlots[kMaxHelpers];
+inline std::vector<Object*>* localStack() {
+    char probe;
+    const uintptr_t a = (uintptr_t)&probe;
+    for (const HelperSlot& s : gHelperSlots) if (a - s.lo < kStackWindow && s.stack) return s.stack;
+    return nullptr;
+}
 inline void markObj(Object* o) {
-    if (!o || o->__gcMark == epoch()) return;
-    o->__gcMark = epoch();
+    if (!o) return;
+    const uint32_t e = epoch();
+    if (__atomic_load_n(&o->__gcMark, __ATOMIC_RELAXED) == e) return;
+    if (__atomic_exchange_n(&o->__gcMark, e, __ATOMIC_RELAXED) == e) return;  // otro hilo se adelanto
     if (trackParents()) parents()[o] = curTracer();
-    work().push_back(o);
+    if (std::vector<Object*>* s = localStack()) s->push_back(o); else work().push_back(o);
 }
 inline void mark(Object* o) { markObj(o); }
 inline void mark(const Any& a) {
@@ -258,6 +276,7 @@ template <class T> std::enable_if_t<std::is_arithmetic<T>::value || std::is_enum
 template <class T> void mark(const std::vector<T>& v) { for (auto& x : v) mark(x); }
 // Raices de la aplicacion (estaticos generados, escenario...): se llaman en cada recoleccion
 inline std::vector<std::function<void()>>& rootFns() { static std::vector<std::function<void()>> r; return r; }
+inline bool& verify() { static bool v = false; return v; }
 inline bool& enabled() { static bool e = false; return e; }
 struct Stats { size_t collections = 0, lastFreed = 0, lastLive = 0; double lastMs = 0, markMs = 0, sweepMs = 0; };
 // Reloj de la aplicacion para medir las fases (lo pone flash.h)
@@ -265,6 +284,7 @@ inline double (*&clockFn())() { static double (*f)() = nullptr; return f; }
 inline Stats& stats() { static Stats s; return s; }
 // Antes de borrar: el runtime lo usa para quitar sus punteros sin dueno (listas de diagnostico)
 inline std::vector<std::function<void()>>& preSweep() { static std::vector<std::function<void()>> r; return r; }
+#include "gcpar.h"
 // Muertos pendientes de borrar. Tras el marcado el juego ya no puede alcanzarlos, asi que borrarlos por partes entre
 // fotogramas es seguro (ningun destructor del runtime quita su objeto de una lista viva; preSweep ya purgo las debiles).
 inline std::vector<Object*>& garbage() { static std::vector<Object*> g; return g; }
@@ -291,9 +311,22 @@ inline size_t collect(bool deferSweep = false) {
     for (Object* o : h) if (o->__gcPinned) markObj(o);
     for (auto& f : rootFns()) f();
     auto& w = work();
-    while (!w.empty()) { Object* o = w.back(); w.pop_back(); curTracer() = o; o->__trace(); }
+    if (parallel().helpers > 0 && !trackParents()) parMark(w);
+    else while (!w.empty()) { Object* o = w.back(); w.pop_back(); curTracer() = o; o->__trace(); }
     curTracer() = nullptr;
     const double t1 = clockFn() ? clockFn()() : 0;
+    if (verify()) {  // diagnostico (PC): repetir en un solo hilo y comparar lo alcanzado
+        size_t a = 0, b = 0, miss = 0;
+        std::vector<Object*> first;
+        for (Object* o : h) if (o->__gcMark == epoch()) first.push_back(o);
+        a = first.size(); epoch()++;
+        for (Object* o : h) if (o->__gcPinned) markObj(o);
+        for (auto& f : rootFns()) f();
+        while (!w.empty()) { Object* o = w.back(); w.pop_back(); o->__trace(); }
+        for (Object* o : h) if (o->__gcMark == epoch()) b++;
+        for (Object* o : first) if (o->__gcMark != epoch()) miss++;
+        std::printf("[gc-verifica] paralelo %zu, un hilo %zu, sobran %zu -> %s\n", a, b, miss, a == b && !miss ? "IGUAL" : "DISTINTO");
+    }
     for (auto& f : preSweep()) f();
     size_t freed = 0, n = 0;
     auto& dead = garbage();

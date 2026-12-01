@@ -239,6 +239,13 @@ int main() {
         st->addChild(pre);
         // recolector entre fotogramas: sin el, el juego no cabe en la memoria de la Vita
         as3::gc::enabled() = true;
+        // Marcado en 3 nucleos con el juego detenido. Prioridad por debajo del mezclador de audio (nucleo 2), que manda
+        as3::gc::parallel().helpers = 2;
+        as3::gc::parallel().onWorkerStart = [](int i) {
+            const SceUID id = sceKernelGetThreadId();
+            sceKernelChangeThreadCpuAffinityMask(id, i == 0 ? SCE_KERNEL_CPU_MASK_USER_1 : SCE_KERNEL_CPU_MASK_USER_2);
+            sceKernelChangeThreadPriority(id, 0x10000100);
+        };
         // La pasada cuesta ~0,75 s en la consola: se espacia (casi todo lo que se crea ocurre en transiciones de pantalla)
         flash::gcMinNewObjects() = 80000;
         flash::gcMinNewPixelBytes() = 48u << 20;
