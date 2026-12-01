@@ -36,7 +36,7 @@ Zonas: el 15 % exterior del área activa del panel (x 0–1919, y 108–889, med
 |---|---|---|---|
 | **Stick izquierdo** | Mover el cursor (zona muerta 37 %, curva cuadrática) | Mover el ratón | ✅ sin deriva (30-11) |
 | **Stick derecho** | Mover el mapa | Flechas / WASD | ✅ |
-| **Cruceta** | Cursor fino (1 px; mantenida acelera a 4 px) | — | ⬜ |
+| **Cruceta** | **Saltar** al botón u objeto más cercano en esa dirección (mantener repite); sin destino, el cursor avanza 48 px. Con ✕ mantenido, arrastra | Mover el ratón | ✅ menú y habilidades (30-11, agente) |
 | **✕** | Clic izquierdo | Clic | ✅ llega |
 | **△** | Clic derecho: **menú contextual del propio juego** (Coger/Soltar, Usar, Destruir, Fabricar…) | Clic derecho | ✅ en PC; llega en la Vita |
 | **○** | Volver a la vista principal (cerrar inventario, fabricación, etc.) | TAB | ✅ |
@@ -44,7 +44,7 @@ Zonas: el 15 % exterior del área activa del panel (x 0–1919, y 108–889, med
 | **L** | Inventario | I | ✅ |
 | **R** | Fin de turno (o lo que ESPACIO haga en cada pantalla) | ESPACIO | ✅ llega al combate |
 | **START** | Menú del juego | F1 | ⬜ |
-| **SELECT** | (reservado: ayuda de controles) | — | ⬜ |
+| **SELECT** + cruceta | Cursor fino (1 px; mantenida acelera a 4 px) | — | ⬜ |
 
 ### Zonas muertas de los sticks
 Los sticks de la Vita no vuelven exactamente al centro y tienen algo de ruido, así que sin zona muerta el cursor o el mapa se desplazan solos.

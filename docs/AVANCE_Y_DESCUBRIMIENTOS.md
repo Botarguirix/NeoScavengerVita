@@ -14,7 +14,7 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
 | Guardado | Autoguardado al terminar turno y CONTINUE verificados |
 | SAVE & QUIT | Corregido y probado en la Vita el 30-11 (§2) |
 | Sonido | Suena el mezclador (1 voz en el log); falta que se confirme de oído |
-| Controles | L, R, ○, táctil y sticks probados (zona muerta 37 % izq. y 13 % der., confirmada por el usuario el 30-11; sin confirmar el stick derecho hacia arriba); cruceta, □, START, dos dedos atrás y menú contextual sin verificar |
+| Controles | L, R, ○, táctil y sticks probados (zona muerta 37 % izq. y 13 % der., confirmada por el usuario el 30-11; sin confirmar el stick derecho hacia arriba); navegación con cruceta probada en menú y habilidades (`port/game/navegacion.h`); sin verificar: arrastrar con ✕ + cruceta, objetos, mapa, SELECT + cruceta, □, START, dos dedos atrás y menú contextual. Los hexágonos aún no son destinos de salto |
 | Sin verificar | Combate, rebuscar, fabricación, comercio, inventario completo, sesiones largas |
 
 ## 2. SAVE & QUIT: la pista falsa y la causa real

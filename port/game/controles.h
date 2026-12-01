@@ -6,6 +6,7 @@
 #include <psp2/touch.h>
 #include <cmath>
 #include "all.h"
+#include "navegacion.h"
 
 namespace controles {
 
@@ -72,17 +73,22 @@ inline void actualizar(flash::Stage* st, const SceCtrlData& pad, const SceTouchD
     const uint32_t arrows[4] = {K_LEFT, K_UP, K_RIGHT, K_DOWN};
     for (int i = 0; i < 4; i++) if (want[i] != e.arrowDown[i]) { tecla(st, arrows[i], want[i]); e.arrowDown[i] = want[i]; }
 
-    // --- cruceta -> cursor fino (1 px; mantenida acelera a 4 px)
+    // --- cruceta -> saltar al boton u objeto mas cercano en esa direccion (repite al mantener).
+    //     Con SELECT pulsado: cursor fino (1 px; mantenida acelera a 4 px)
     int dx = (b & SCE_CTRL_RIGHT ? 1 : 0) - (b & SCE_CTRL_LEFT ? 1 : 0);
     int dy = (b & SCE_CTRL_DOWN ? 1 : 0) - (b & SCE_CTRL_UP ? 1 : 0);
+    if (dx && dy) dy = 0;
     if (dx || dy) {
         e.dpadHeld++;
-        float step = e.dpadHeld > 15 ? 4.0f : 1.0f;
-        if (e.dpadHeld == 1 || e.dpadHeld > 8) {  // primer paso inmediato, luego repeticion
-            cx = std::max(0.0f, std::min((float)W - 1, cx + dx * step));
-            cy = std::max(0.0f, std::min((float)H - 1, cy + dy * step));
-            flash::injectMouseMove(st, cx, cy);
-        }
+        if (b & SCE_CTRL_SELECT) {
+            float step = e.dpadHeld > 30 ? 4.0f : 1.0f;
+            if (e.dpadHeld == 1 || e.dpadHeld > 16) {
+                cx = std::max(0.0f, std::min((float)W - 1, cx + dx * step));
+                cy = std::max(0.0f, std::min((float)H - 1, cy + dy * step));
+                flash::injectMouseMove(st, cx, cy);
+            }
+        } else if (e.dpadHeld == 1 || (e.dpadHeld > 20 && e.dpadHeld % 9 == 0))
+            navegacion::saltar(st, dx, dy, cx, cy, W, H);
     } else e.dpadHeld = 0;
 
     // --- panel trasero
