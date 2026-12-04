@@ -1,6 +1,6 @@
 # NEO Scavenger PS Vita — Roadmap alcanzable hacia el juego completo 1:1
 
-Actualizado: 2026-11-24 (fusión del roadmap por hitos del 21-11 con el de pasos alcanzables del 23-11). Meta final: **el juego original completo, idéntico en reglas y contenido, a 30 fps fijos en PS Vita**, con la interfaz adaptada a 960×544, controles táctiles/mando y **mods de NexusMods**.
+Actualizado: 2026-12-04 (fecha NaN y combate sin opciones corregidos y probados en la Vita; nueva sección «Qué sigue»). Meta final: **el juego original completo, idéntico en reglas y contenido, a 60 fps en PS Vita** (el original declara `nFPS = 60`; ya se alcanzan en menú y mapa), con la interfaz adaptada a 960×544, controles táctiles/mando y **mods de NexusMods**.
 
 **Cómo leer este roadmap.** Cada paso es pequeño (de una a pocas sesiones), va en orden y tiene una condición de «hecho» comprobable. Leyenda: ✅ hecho y comprobado en la Vita · 🖥️ hecho, solo probado en PC · 🔶 en curso · ⬜ pendiente. Entre paréntesis, el hito equivalente del roadmap del 21-11.
 
@@ -22,6 +22,24 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 | **Menú principal dibujado** por el código original con las 4 fuentes reales (`work/captura_menu.png`) | 🖥️ |
 | Bucle de Flixel: 300 fotogramas en MenuState sin errores; un clic simulado en «NEW GAME» entra en PlayState | 🖥️ |
 | Gestor de mods con instalador de zip (raíz, protección `..`, límites, validación XML, `modorder.txt`): 24/24 pruebas | 🖥️ |
+| **60 fps** en menú y mapa; SAVE & QUIT sin cierres; autoguardado y CONTINUE | ✅ |
+| (04-12) **Fecha del juego corregida**: `Date` lee fechas de texto. Antes la fecha era NaN: noche perpetua (mapa negro, enemigos invisibles) y temperatura NaN («Sweating» y «Heat stroke» de noche). Temperatura comprobada contra la fórmula calculada aparte | ✅ |
+| (04-12) **Combate con opciones**: `Vector.<int>.indexOf(objeto)` convierte el objeto como Flash. Combate contra un Feral Dog con 9 opciones; elegir una y avanzar varios turnos sin cierres | ✅ |
+| (04-12) Registro de diagnóstico en el log: `[enc]` encuentros, `[combate]` combatientes y opciones, `[temp]` clima y temperatura corporal (no cambia la lógica ni el azar) | ✅ |
+
+---
+## Qué sigue (orden recomendado, 04-12)
+Lo aprendido el 04-12: los dos fallos graves vistos por el usuario eran **suposiciones falsas del runtime** sobre la semántica de AS3 (no del traductor ni del juego). Encontrar las que quedan antes de que las vea el usuario es lo que más rinde.
+
+| # | Paso | Hecho cuando |
+|---|---|---|
+| S1 | ⬜ **Auditoría del runtime contra AS3**: repasar `runtime/as3rt.h` y `flash.h` buscando atajos («el juego no usa…», devoluciones fijas, NaN, `stubs.txt`): conversiones implícitas (`int(objeto)`, `Number(cadena)`, `String(null)`), `Date`, `Array.sort`/`sortOn`, `Dictionary`, `XML`, `Math.random`, `toFixed`/`toString(base)`. Cada caso con una prueba en `runtime/tests` | Lista revisada al 100 %; cada atajo corregido o justificado con dónde lo usa el juego |
+| S2 | ⬜ **Herramienta de pruebas sin pantalla**: las capturas de la Vita fallan con este juego (`frame_unavailable`), así que hoy se prueba a ciegas con el log. Opciones: arreglar la captura (probable falta de memoria para el búfer del agente) o que el juego vuelque su fotograma a un archivo con una tecla de depuración | Ver la pantalla de la Vita desde el PC durante una prueba |
+| S3 | ⬜ **Recorrido de juego con guiones** (PC primero, luego Vita) por lo que nunca se ha probado: combate hasta matar o morir (heridas, sangrado, muerte → la partida se borra, es lo esperado), rebuscar, inventario completo, fabricación, campamento, dormir, comercio, varios días de juego | Cada guion termina sin excepciones; el log `[combate]`/`[enc]` coherente; capturas de PC revisadas |
+| S4 | ⬜ **Comparar con el juego original** (está instalado en el PC): mismas acciones en el original y en el port; empezar por pantallas fijas (capturas) y cifras del log, y seguir con H2 (huellas por turno con semilla fija) | Primeras 10 pantallas comparadas lado a lado; diferencias corregidas o documentadas |
+| S5 | ⬜ Controles pendientes (C4, C5), cruceta sin confirmar por el usuario y que los hexágonos del mapa sean destinos de salto | Partida jugada solo con botones en la Vita |
+| S6 | ⬜ Tirones del recolector (F9) y carga de 28 s (F7) | Sin fotogramas > 50 ms en 10 min; carga ≤ 10 s |
+| S7 | ⬜ Mods (fase G) | Un mod real de NexusMods funcionando en la Vita |
 
 ---
 ## Fase A — Partida jugable en PC (hitos 3–4)
@@ -29,7 +47,7 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 |---|---|---|
 | A1 | 🖥️ Partida nueva sin excepciones hasta la pantalla de habilidades (`work/captura_newgame.png`). Arreglados: ordenación con huecos, `stage.loaderInfo`, orden de evaluación de argumentos (tecla F1), `stage.align` | El guion «NEW GAME» llega a la primera pantalla de partida sin excepciones y se guarda su captura |
 | A2 | 🖥️ Script de compilación que **se detiene si algo no compila** (probado con un archivo roto) | Un error de compilación hace fallar `run_pc.sh` con mensaje claro |
-| A3 | 🔶 Guiones (`NEOS_SCRIPT`, `tests/guiones/`): habilidades → despertar → saltar por la ventana → **mapa** → mover un hexágono → fin de turno, sin excepciones. Arreglados: `hasOwnProperty` dinámico (condiciones), `BitmapData.hitTest`, huecos en `for each`. Pendiente: hexágono revelado que deja de dibujarse, «Moves Left 100/1», inventario | Cada guion termina sin excepciones y deja captura por pantalla |
+| A3 | 🔶 Guiones (`NEOS_SCRIPT`, `tests/guiones/`): habilidades → despertar → saltar por la ventana → **mapa** → mover un hexágono → fin de turno, sin excepciones. Arreglados: `hasOwnProperty` dinámico (condiciones), `BitmapData.hitTest`, huecos en `for each`, fecha NaN y `Vector.indexOf` (04-12). Guiones nuevos: `12_partida_usuario` (cargar una partida), `13_combate_inicial`, `14_turnos_mapa` (provoca un combate real). Pendiente: «Moves Left 100/1» e inventario (comprobar si eran efecto de la fecha NaN) | Cada guion termina sin excepciones y deja captura por pantalla |
 | A4 | 🖥️ Ventana SDL2 (`port/pc/main_sdl.cpp`, `work/gen17/neoscav_sdl.exe`): 960×544 como la Vita, ratón, rueda y teclado, 30 fps, recolector activo; menú a ~7,5 ms/fotograma. Falta jugar a mano un rato | Se puede jugar con ratón en PC: menú → partida → mover → inventario |
 | A5 | ⬜ Gráficos restantes: `FlxTilemap`/hexmapa, `BlendMode`, `perlinNoise`, `applyFilter`, texto HTML si el juego lo usa | Capturas de selección de personaje, mapa, inventario y combate comparadas lado a lado con el original; diferencias graves corregidas |
 
@@ -39,7 +57,7 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 | B1 | ✅ VPK del juego traducido instalado y lanzado con el agente (`build_vita/neoscavgame.vpk`, 5 MB) | VPK generado; tamaño y memoria estática anotados |
 | B2 | ✅ Datos en un solo `data.pak` (60 MB, subido con el agente). Carga al 100 % en **41 s** en la consola (objetivo ≤ 2,5 s: pendiente, ver F1) | La carga de datos termina al 100 % en la Vita |
 | B3 | ✅ Menú y partida nueva **en la Vita**: la cámara de Flixel se dibuja por GPU (textura BGRA) y el resto por software; táctil frontal = ratón (toque → mover, pulsar 2 fotogramas después) | Captura del menú principal en la Vita con el agente |
-| B4 | 🔶 Medido en la Vita (333/222 MHz): **30,0 fps** en despertar y mapa (lógica 13,1 ms, subida 0,9 ms); carga 34 s; memoria: DMR +64 MB, heap 105/208 MB, zona de píxeles 72 MB. Menú del título también a 30,0 fps (lógica 3,2 ms). Falta inventario y combate | Cifras en el log con etiquetas |
+| B4 | 🔶 Medido en la Vita (333/222 MHz): **59,9 fps** en menú y mapa (ver F8); carga ~28 s; heap 184 MB, zona de píxeles 96 MB. Combate probado el 04-12 sin medir sus fotogramas. Falta inventario y medir el combate | Cifras en el log con etiquetas |
 
 ## Fase C — Controles (hito 4.2, ver [docs/CONTROLES_VITA.md](docs/CONTROLES_VITA.md))
 | # | Paso | Hecho cuando |
@@ -99,7 +117,7 @@ Documentación común a todos los ports: **[D:\Proyectos\_VitaComun](../_VitaCom
 |---|---|---|
 | H1 | ⬜ Datos: hash del modelo cargado frente al original (pendiente: 743 tipos de objeto frente a 537 del log original, por los clones de `UpdateTemplateItems`) | Cifras y hashes iguales, o diferencia explicada |
 | H2 | ⬜ Huella del estado por turno con semilla fija, comparada con el original en PC | 100 turnos guionizados sin diferencias en los 8 orígenes |
-| H3 | ⬜ Cobertura: movimiento, rebusca, 105 recetas, combate, campamento, comercio, condiciones, clima, día/noche, muerte, DMC, finales | Lista al 100 % en el original y en el port; diferencias aceptadas documentadas |
+| H3 | 🔶 Cobertura: movimiento, rebusca, 105 recetas, combate, campamento, comercio, condiciones, clima, día/noche, muerte, DMC, finales. Hecho (04-12): clima y temperatura corporal contra la fórmula; día/noche y visión; primer combate con opciones en la Vita | Lista al 100 % en el original y en el port; diferencias aceptadas documentadas |
 | H4 | ⬜ Partida completa en la Vita; batería, apagado, tarjeta llena | Lista verificado / no verificado en hardware |
 | H5 | ⬜ LiveArea propia sin arte del juego, README, guía de instalación; publicar solo el motor | VPK final probado; `_VitaComun` actualizado |
 
@@ -115,6 +133,8 @@ Las de [_VitaComun/README.md](../_VitaComun/README.md): solo la copia legal del 
 | Texturas (389 MB decodificadas) | F1: DXT5 + LZ4 por escena |
 | Memoria sin recolector | F4 antes de sesiones largas |
 | Fallos de semántica del traductor | Guiones A3 + rastreo por sentencia; se corrige en runtime/traductor, nunca en el juego |
+| Suposiciones falsas del runtime (la fecha y `indexOf` del 04-12 lo eran) | S1: auditoría con pruebas; comprobar las fórmulas contra un cálculo hecho aparte; registro `[enc]`/`[combate]`/`[temp]` |
+| Probar en la Vita sin ver la pantalla | S2; mientras tanto, guiones en PC a 960×544 (misma pantalla) y log de la consola |
 | Texto ilegible en 5" | E1 con capturas en la consola |
 | Paridad difícil de demostrar | H2: huellas deterministas frente al original |
 | Mods mal formados | G3: validación y aislamiento |
