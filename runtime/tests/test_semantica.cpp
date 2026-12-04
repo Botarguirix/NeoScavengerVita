@@ -168,6 +168,69 @@ int main() {
         CHECK_S(d->toString().str(), "Sun Sep 14 06:00:00 GMT+0000 2031");
     }
 
+    // ==== S1, segunda parte
+    // ---- String(null), toString(base), join con null
+    CHECK_S(toString(String()).str(), "null");
+    CHECK_S(toString(Any()).str(), "undefined");
+    CHECK_S(add(String("a"), String()).str(), "anull");
+    CHECK_S(num_toString(255.0, 16).str(), "ff");
+    CHECK_S(num_toString(-10.0, 2).str(), "-1010");
+    CHECK_S(arrayOf({Any(1.0), Any(nullptr), Any(), Any(String("x"))})->join().str(), "1,,,x");
+
+    // ---- objetos: toString, ToPrimitive en Number(), ==, + y <
+    {
+        Object* o = new Object();
+        CHECK_S(toString(o).str(), "[object Object]");
+        CHECK_S(toString(Any(arrayOf({Any(1.0), Any(2.0)}))).str(), "1,2");
+        CHECK(toNumber((Object*)nullptr) == 0);            // Number(null)
+        CHECK(std::isnan(toNumber(o)));
+        CHECK_S(toString(add(Any(o), Any(5.0))).str(), "[object Object]5");
+        CHECK(eqAny(Any(o), Any(String("[object Object]"))));
+        CHECK(!eqAny(Any(o), Any(new Object())));
+        CHECK(eqAny(Any(String("1")), Any(1.0)));
+        CHECK(eqAny(Any(true), Any(String("1"))));
+        CHECK(!eqAny(Any(nullptr), Any(0.0)));
+        CHECK(eqAny(Any(nullptr), Any()));
+        CHECK(!eqAny(Any(String("")), Any(nullptr)));
+        CHECK(eqAny(Any(String("")), Any(0.0)));
+        Array* a5 = arrayOf({Any(5.0)});
+        CHECK(eqAny(Any(a5), Any(5.0)));                    // [5] == 5 (su texto es "5")
+        CHECK(cmp_lt(Any(String("10")), Any(String("9"))));  // dos cadenas: orden de texto
+        CHECK(!cmp_lt(Any(String("10")), Any(9.0)));         // cadena y numero: orden numerico
+    }
+    // ---- Date como numero
+    {
+        Date* d1 = make<Date>(); d1->__construct(2031.0, 8.0, 14.0, 6.0, 0.0, 0.0, 0.0);
+        Date* d2 = make<Date>(); d2->__construct(2031.0, 8.0, 14.0, 7.0, 0.0, 0.0, 0.0);
+        CHECK(toNumber(Any(d1)) == d1->getTime());
+        CHECK(toNumber((Object*)d2) - toNumber((Object*)d1) == 3600000);
+        CHECK(cmp_lt(Any(d1), Any(d2)));
+        CHECK_S(toString(add(Any(d1), Any(1.0))).str(), "Sun Sep 14 06:00:00 GMT+0000 2031" "1");  // fecha + 1 concatena
+    }
+    // ---- XML: espacios recortados, entidades numericas en UTF-8, comparacion y Number()
+    {
+        XML* x = make<XML>(String("<r><a n=\"&#233;t&#233;\">  hola  </a><v> 5 </v><e/></r>"));
+        XMLList* a = x->child(String("a"));
+        CHECK(a->items.size() == 1);
+        CHECK_S(a->items[0]->toString().str(), "hola");
+        CHECK_S(toString(a->items[0]->attributeValue("n")).str(), "\xC3\xA9t\xC3\xA9");
+        CHECK(toNumber(Any(x->child(String("v")))) == 5);
+        CHECK(eqAny(Any(a), Any(String("hola"))));          // xml.a == "hola"
+        CHECK_S(x->child(String("e"))->toString().str(), "");
+        CHECK(x->child(String("nada"))->items.empty());
+    }
+    // ---- Dictionary: 1 y "1" son la misma clave; objetos por identidad; borrar durante el recorrido
+    {
+        Dictionary* d = make<Dictionary>();
+        d->set(Any(1.0), Any(String("uno")));
+        CHECK(toString(d->get(Any(String("1")))).str() == "uno");
+        Object* k1 = new Object(); Object* k2 = new Object();
+        d->set(Any(k1), Any(10.0)); d->set(Any(k2), Any(20.0));
+        CHECK(d->get(Any(k1)).n == 10 && d->get(Any(k2)).n == 20);
+        int n = 0; for (auto& k : eachKey(Any(d))) { deleteKey(Any(d), k); n++; }
+        CHECK(n == 3 && d->m.empty() && d->order.empty());
+    }
+
     std::printf("%d comprobaciones, %d fallos\n", checks, fails);
     return fails ? 1 : 0;
 }

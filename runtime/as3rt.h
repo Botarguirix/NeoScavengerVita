@@ -169,7 +169,11 @@ struct Object {
     virtual Any __call(const std::string& name, const std::vector<Any>& args);
     virtual String __className() const { return String("Object"); }
     virtual void __loadEmbed(const char*) {}  // clases con [Embed]: cargan sus datos desde assets/<id>.<ext>
-    virtual String toString() { return String("[object Object]"); }
+    // AS3: "[object NombreClase]" (antes siempre "[object Object]")
+    virtual String toString() { return String("[object " + __className().str() + "]"); }
+    // ToPrimitive (ECMA-262 9.1 / 8.6.2.6): valueOf() de un objeto normal devuelve el propio objeto, asi que acaba en
+    // toString(); Date con pista numerica da getTime(). Lo usan Number(obj), obj == valor, obj + valor y obj < valor.
+    virtual Any __toPrimitive(bool hintNumber);
 };
 
 template <class T, class... A> T* make(A&&... a) {
@@ -427,6 +431,13 @@ inline double strToNumber(const std::string& s) {
     return (end && *end == 0) ? v : NaN;
 }
 
+inline Any Object::__toPrimitive(bool) { return Any(toString()); }
+// Valor primitivo de un Any (los primitivos se quedan como estan; una funcion se convierte en su texto)
+inline Any toPrimitive(const Any& a, bool hintNumber) {
+    if (a.k == Any::Obj) return a.o->__toPrimitive(hintNumber);
+    if (a.k == Any::Func) return Any(String("function Function() {}"));
+    return a;
+}
 inline double toNumber(double d) { return d; }
 inline double toNumber(int32_t i) { return i; }
 inline double toNumber(uint32_t i) { return i; }
@@ -438,10 +449,12 @@ inline double toNumber(const Any& a) {
         case Any::Bool: return a.b ? 1 : 0;
         case Any::Str: return strToNumber(a.s.str());
         case Any::Null: return 0;
+        case Any::Obj: return toNumber(a.o->__toPrimitive(true));
         default: return NaN;
     }
 }
-inline double toNumber(const Object*) { return NaN; }
+// Number(null) es 0 en AS3 (antes daba NaN); un objeto pasa por ToPrimitive: Date -> getTime(), XML con texto -> su numero
+inline double toNumber(const Object* o) { return o ? toNumber(const_cast<Object*>(o)->__toPrimitive(true)) : 0; }
 inline double Any::toNumberSlow() const { return toNumber(*this); }
 
 inline int32_t doubleToInt32(double d) {
@@ -501,7 +514,10 @@ inline bool eqAny(const Any& a, const Any& b) {
     if (a.k == b.k) return strictEqAny(a, b);
     if (a.isNullish() && b.isNullish()) return true;
     if (a.isNullish() || b.isNullish()) return false;
-    if (a.k == Any::Obj || b.k == Any::Obj || a.k == Any::Func || b.k == Any::Func) return false;
+    bool oa = a.k == Any::Obj || a.k == Any::Func, ob = b.k == Any::Obj || b.k == Any::Func;
+    if (oa && ob) return false;                                  // objeto y funcion: nunca iguales
+    if (oa || ob) return eqAny(toPrimitive(a, false), toPrimitive(b, false));  // AS3: xml.@name == "x" es true
+    if (a.k == Any::Str && b.k == Any::Str) return a.s == b.s;
     return toNumber(a) == toNumber(b);
 }
 template <class A, class B> bool eq(const A& a, const B& b) { return eqAny(Any(a), Any(b)); }
@@ -510,19 +526,19 @@ template <class A, class B> bool strictEq(const A& a, const B& b) { return stric
 inline double cmpKey(const Any& a) { return toNumber(a); }
 inline bool bothStr(const Any& a, const Any& b) { return a.k == Any::Str && b.k == Any::Str; }
 template <class A, class B> bool cmp_lt(const A& a, const B& b) {
-    Any x(a), y(b);
+    Any x = toPrimitive(Any(a), true), y = toPrimitive(Any(b), true);
     return bothStr(x, y) ? x.s.str() < y.s.str() : toNumber(x) < toNumber(y);
 }
 template <class A, class B> bool cmp_gt(const A& a, const B& b) {
-    Any x(a), y(b);
+    Any x = toPrimitive(Any(a), true), y = toPrimitive(Any(b), true);
     return bothStr(x, y) ? x.s.str() > y.s.str() : toNumber(x) > toNumber(y);
 }
 template <class A, class B> bool cmp_le(const A& a, const B& b) {
-    Any x(a), y(b);
+    Any x = toPrimitive(Any(a), true), y = toPrimitive(Any(b), true);
     return bothStr(x, y) ? x.s.str() <= y.s.str() : toNumber(x) <= toNumber(y);
 }
 template <class A, class B> bool cmp_ge(const A& a, const B& b) {
-    Any x(a), y(b);
+    Any x = toPrimitive(Any(a), true), y = toPrimitive(Any(b), true);
     return bothStr(x, y) ? x.s.str() >= y.s.str() : toNumber(x) >= toNumber(y);
 }
 
@@ -535,7 +551,7 @@ template <class A, class B> auto add(const A& a, const B& b) {
     } else if constexpr (isArith<A> && isArith<B>) {
         return (double)a + (double)b;
     } else {
-        Any x(a), y(b);
+        Any x = toPrimitive(Any(a), false), y = toPrimitive(Any(b), false);  // AS3: objeto + 5 concatena "[object X]5"
         if (x.k == Any::Str || y.k == Any::Str) return Any(String(toString(x).str() + toString(y).str()));
         return Any(toNumber(x) + toNumber(y));
     }
@@ -1437,6 +1453,7 @@ template <class T, class = std::enable_if_t<std::is_base_of<Object, T>::value>> 
 // Date: la hora local se trata como UTC. Las propiedades (fullYear, month, date, hours...) son campos y
 // getTime() las normaliza (month > 11, hours > 23...) como hace AS3; `time` se traduce a getTime()/setTime().
 struct Date : Object {
+    Any __toPrimitive(bool hintNumber) override { return hintNumber ? Any(getTime()) : Any(toString()); }  // Number(fecha), fecha - otra
     double fullYear = 1970, month = 0, date = 1, hours = 0, minutes = 0, seconds = 0, milliseconds = 0;
     static int64_t daysFromCivil(int64_t y, int64_t m, int64_t d) {  // m: 1..12
         y -= m <= 2;
@@ -1650,7 +1667,12 @@ inline void XML::parse(const std::string& s) {
                     if (e == "amp") { r += '&'; p = q; continue; } if (e == "lt") { r += '<'; p = q; continue; }
                     if (e == "gt") { r += '>'; p = q; continue; } if (e == "quot") { r += '"'; p = q; continue; }
                     if (e == "apos") { r += '\''; p = q; continue; }
-                    if (!e.empty() && e[0] == '#') { long c = e[1] == 'x' ? std::strtol(e.c_str() + 2, nullptr, 16) : std::strtol(e.c_str() + 1, nullptr, 10); if (c < 128) r += (char)c; else r += '?'; p = q; continue; }
+                    if (!e.empty() && e[0] == '#') { long c = e[1] == 'x' ? std::strtol(e.c_str() + 2, nullptr, 16) : std::strtol(e.c_str() + 1, nullptr, 10); // en UTF-8, como el resto de cadenas (antes > 127 daba '?')
+                        if (c < 0x80) r += (char)c;
+                        else if (c < 0x800) { r += (char)(0xC0 | (c >> 6)); r += (char)(0x80 | (c & 0x3F)); }
+                        else if (c < 0x10000) { r += (char)(0xE0 | (c >> 12)); r += (char)(0x80 | ((c >> 6) & 0x3F)); r += (char)(0x80 | (c & 0x3F)); }
+                        else { r += (char)(0xF0 | (c >> 18)); r += (char)(0x80 | ((c >> 12) & 0x3F)); r += (char)(0x80 | ((c >> 6) & 0x3F)); r += (char)(0x80 | (c & 0x3F)); }
+                        p = q; continue; }
                 }
             }
             r += t[p];
@@ -1703,6 +1725,9 @@ inline void XML::parse(const std::string& s) {
             bool blank = true;
             for (char c : t) if (!std::isspace((unsigned char)c)) { blank = false; break; }
             if (!blank && !stack.empty()) {
+                // XML.ignoreWhitespace (true por defecto en AS3): se quitan los espacios del principio y del final
+                size_t a0 = t.find_first_not_of(" \t\r\n"), a1 = t.find_last_not_of(" \t\r\n");
+                t = t.substr(a0, a1 - a0 + 1);
                 XML* x = new XML(); x->isText = true; x->text = decode(t); x->parent = stack.back();
                 stack.back()->kids.push_back(x); stack.back()->text += x->text;
             }

@@ -2089,7 +2089,12 @@ DIAG = {
         ' this->objWeatherLast ? (double)this->objWeatherLast->fTemp : -999.0);'},
     "GUIInventory.UpdateCombatItems": {"inicio":
         '    { CombatPair* cp = this->grpBattleLayer ? this->grpBattleLayer->get_CurrentCombatPair() : nullptr;'
-        ' platform::logf("[combate] opciones mostradas: %s\\n", cp ? std::to_string(cp->vAllItems ? (unsigned)cp->vAllItems->get_length() : 0u).c_str() : "ninguna (sin par actual)"); }'},
+        ' platform::logf("[combate] opciones mostradas: %s\\n", cp ? std::to_string(cp->vAllItems ? (unsigned)cp->vAllItems->get_length() : 0u).c_str() : "ninguna (sin par actual)");'
+        # sin opciones: que estados tiene el jugador (Fallen 143, Recovering 144, Stunned 145, Distracted 146... lo explican)
+        ' if (cp && cp->sprUs && cp->sprUs->aCurrentStates && !(cp->vAllItems && cp->vAllItems->get_length() > 0)) {'
+        ' std::string e; for (auto& a : cp->sprUs->aCurrentStates->v) if (PlayerCondition* c = as3::cast<PlayerCondition>(a))'
+        ' e += " " + std::to_string(c->m_nID) + ":" + c->strName.str();'
+        ' platform::logf("[combate]   sin opciones; estados de %s:%s\\n", cp->sprUs->m_strNamePrivate.str().c_str(), e.c_str()); } }'},
 }
 
 

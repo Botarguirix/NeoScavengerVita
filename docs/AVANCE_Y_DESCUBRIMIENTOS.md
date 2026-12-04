@@ -100,6 +100,32 @@ Comprobado: guiones de PC 13 (Dogman en la instalación) y 14 (combate del Dogma
 antes; en la Vita (`tools/vita/probar_s1.sh`) partida nueva y cuatro turnos sin errores. El primer clima de la partida
 salía siempre 44,8 °F en la Vita; con la semilla nueva salió 73,4 °F (y sin combate en esos turnos: azar real).
 
+### Segunda parte (04-12): objetos, XML, Dictionary, `flash.h`
+
+`test_semantica.cpp` pasa a 128 comprobaciones, 0 fallos. Arreglado:
+
+- **ToPrimitive** (ECMA-262 9.1): `Number(objeto)`, `objeto == valor`, `objeto + valor` y `objeto < valor` convierten el
+  objeto con `__toPrimitive` (virtual en `Object`; `Date` con pista numérica da `getTime()`). Antes: `NaN`, `false` y
+  `NaN`. Ejemplos que ahora coinciden con AS3: `xml.a == "hola"` es true, `[5] == 5`, `fecha2 - fecha1` en ms,
+  `objeto + 5` concatena. `Number(null)` es 0 (antes `NaN` si el null venía tipado como objeto).
+- `toString()` de un objeto da `[object NombreClase]` (antes siempre `[object Object]`).
+- XML: el texto se recorta (`XML.ignoreWhitespace`, activo por defecto en AS3) y las entidades `&#NNN;` mayores de 127 se
+  escriben en UTF-8 (antes «?»). Los XML del juego son ASCII sin entidades ni espacios sobrantes: solo afecta a mods.
+
+Revisado y correcto: `String(null)` → «null», `undefined` → «undefined», `join` deja vacíos null/undefined,
+`toString(16)`, `Dictionary` (1 y «1» son la misma clave, objetos por identidad, borrar mientras se recorre). En
+`flash.h` lo que no hace nada está justificado: `Graphics.lineTo/moveTo/lineStyle` solo los usan el dibujo de depuración
+de Flixel (`visualDebug`) y la pantalla de «ventana sin foco», que en la Vita no salen; `applyFilter`, `merge`,
+`threshold`, `paletteMap`, `stopPropagation`, `startDrag`, `gotoAndStop` y `loadBytes` no se usan; `perlinNoise` y
+`ApplicationDomain` no se alcanzan. Queda: el orden de recorrido de `Dictionary` y `Object` (aquí, orden de inserción y
+alfabético; en Flash, el de su tabla hash) y la igualdad XML == XML por contenido (no se usa).
+
+Comprobado: guiones 13 y 14 en PC idénticos a la primera parte; dos partidas en la Vita sin errores. En una salió un turno
+de combate con **0 opciones** tras «Blind Retreat» contra el Dogman: no se pudo repetir (azar con semilla de reloj). Casi
+todos los movimientos exigen no tener Fallen/Recovering/Stunned/Distracted (143–146), así que probablemente el ataque del
+Dogman dejó al jugador así (en el original también se pasa el turno sin opciones). Para salir de dudas, `[combate] sin
+opciones; estados de …` lista ahora las condiciones del jugador cuando no tiene ninguna opción.
+
 ## 3. Descubrimientos técnicos
 
 ### Memoria
