@@ -351,7 +351,15 @@ int main(int argc, char** argv) {
                             auto* hm = MapUtils::tmapHexes;
                             std::printf("[guion] mapa: hoja %dx%d, casilla %dx%d\n", hm->_tiles ? hm->_tiles->width : -1, hm->_tiles ? hm->_tiles->height : -1, (int)hm->_tileWidth, (int)hm->_tileHeight);
                         }
-                        else if (c == "keydown" && std::sscanf(line, "%*s %lf", &a) == 1) { flash::injectKey(st, (uint32_t)a, true); run(1); }
+                        else if (c == "hex" && PlayState::m_objInstance && PlayState::m_objInstance->sprPlayer) {  // S3: casilla del jugador
+                            PlayState* ps = PlayState::m_objInstance; FlxHexTile* t = ps->sprPlayer->m_tilCurrentHex;
+                            if (!t) std::printf("[guion] hex: el jugador no tiene casilla\n");
+                            else std::printf("[guion] hex: '%s' objetos para rebuscar %u, rebuscada %d, DMC %.3f, tesoro inicial %u, ultima act. %s | "
+                                             "movimientos %.2f | boton rebuscar %d\n", t->strName.str().c_str(),
+                                             t->m_vScavengeItems ? (unsigned)t->m_vScavengeItems->get_length() : 0u, (int)t->bScavenged, t->m_fDMCCoeff,
+                                             t->m_nScavengeInitialID, t->m_objLastScavengeUpdate ? "si" : "no", ps->sprPlayer->m_fMovesLeft, (int)ps->bScavenge);
+                        }
+                        else if (c == "keydown" &&std::sscanf(line, "%*s %lf", &a) == 1) { flash::injectKey(st, (uint32_t)a, true); run(1); }
                         else if (c == "keyup" && std::sscanf(line, "%*s %lf", &a) == 1) { flash::injectKey(st, (uint32_t)a, false); run(1); }
                         else if (c == "guardar") { bool ok = DataHandler::SaveGame(as3::Function()); std::printf("[guion] guardar partida: %s\n", ok ? "ok" : "FALLO"); run(5); }
                         else if (c == "redibujar" && MapUtils::tmapHexes) { MapUtils::tmapHexes->setDirty(true); run(2); }
@@ -400,7 +408,7 @@ int main(int argc, char** argv) {
                     if (dbg3.size() > shown3) { std::printf("[juego]%s\n", dbg3.substr(shown3).c_str()); shown3 = dbg3.size(); }
                 }
                 if (sf) std::fclose(sf);
-                std::printf("[guion] terminado (%d lineas)\n", ln);
+                std::printf("[guion] terminado (%d lineas), excepciones AS3 lanzadas en total: %zu\n", ln, as3::thrownCount());
                 if (getenv("NEOS_WAV")) writeWav(getenv("NEOS_WAV"));
             }
             {

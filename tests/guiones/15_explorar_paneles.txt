@@ -1,0 +1,45 @@
+# base: 00_base_mapa.txt
+# S3: que abre cada icono del mapa (960x544 con Stretch). Cada icono se pulsa, se captura y se vuelve a pulsar para cerrar.
+# Izquierda: hexagonos (37,325), diana (37,372), brazo (37,470), herramientas (37,518).
+# Derecha: persona (920,220), medico (920,267), tienda (920,315), coche (920,362).
+click 37 325
+wait 60
+shot p1_hexagonos
+click 37 325
+wait 60
+click 37 372
+wait 60
+shot p2_diana
+click 37 372
+wait 60
+click 37 470
+wait 60
+shot p3_brazo
+click 37 470
+wait 60
+click 37 518
+wait 60
+shot p4_herramientas
+click 37 518
+wait 60
+click 920 220
+wait 60
+shot p5_persona
+click 920 220
+wait 60
+click 920 267
+wait 60
+shot p6_medico
+click 920 267
+wait 60
+click 920 315
+wait 60
+shot p7_tienda
+click 920 315
+wait 60
+click 920 362
+wait 60
+shot p8_coche
+click 920 362
+wait 60
+shot p9_final

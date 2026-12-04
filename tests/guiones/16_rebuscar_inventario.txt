@@ -1,0 +1,33 @@
+# base: 00_base_mapa.txt
+# S3: rebuscar e inventario. Las llanuras del principio casi nunca tienen nada (tesoro 579: 10 % de un objeto);
+# se va a las ruinas con lupa del este (contiguas al jugador al empezar).
+hex
+click 680 160
+wait 450
+hex
+shot r1_ruinas
+# encuentro "First ruins": confirmar
+click 755 273
+wait 300
+shot r2_mapa_ruinas
+# rebuscar: boton bajo SPY
+click 920 182
+wait 450
+hex
+shot r3_rebuscado
+# elegir la primera zona (carta en 130,247), llevarla a "Put chosen option here" y confirmar
+click 130 247
+wait 60
+click 480 300
+wait 120
+click 755 273
+wait 450
+shot r4_resultado
+click 755 273
+wait 450
+shot r5_tras_confirmar
+# inventario: objetos en el suelo y equipo
+click 920 220
+wait 120
+hex
+shot r6_inventario

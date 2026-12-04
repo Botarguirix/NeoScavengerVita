@@ -1,0 +1,26 @@
+# Base comun de los guiones de S3: NEW GAME (NEOS_CX=531 NEOS_CY=131) -> habilidades -> ventana de despertar -> mapa.
+# Termina en el mapa, primer turno, con la captura t0_mapa. Los guiones que empiezan con "# base: 00_base_mapa.txt"
+# la llevan delante (tools/as3cpp/guion_pc.sh).
+click 112 34
+wait 90
+click 185 58
+wait 90
+click 480 188
+wait 240
+click 480 188
+wait 750
+click 95 265
+wait 120
+click 480 300
+wait 180
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 750
+shot t0_mapa
