@@ -1,3 +1,5 @@
+#include <ctime>
+#include <cstring>
 // main_pc.cpp — arnes de PC del juego traducido.
 // Hito 1.5/2: arranca como lo hace el SWF original (Preloader = clase de documento), le da fotogramas
 // (ENTER_FRAME + eventos asincronos) y observa la carga de datos de DataHandler.
@@ -117,6 +119,9 @@ int main(int argc, char** argv) {
     int maxFrames = argc > 2 ? std::atoi(argv[2]) : 20000;
     std::printf("[arranque] raiz de datos: %s\n", platform::dataRoot().c_str());
     if (!getenv("NEOS_REALTIME")) as3::fixedStepMs() = 1000.0 / 30.0;  // reloj fijo a 30 fps (capturas reproducibles)
+    // Azar reproducible para los guiones: semilla fija salvo NEOS_SEED (numero) o NEOS_SEED=reloj
+    {   const char* sd = getenv("NEOS_SEED");
+        as3::Math::seedRandom(sd ? (std::strcmp(sd, "reloj") == 0 ? (uint64_t)time(nullptr) : std::strtoull(sd, nullptr, 10)) : 1ull); }
     as3_init_statics();
     if (getenv("NEOS_STRETCH")) {
         // Opcion "Stretch" del propio juego (GUIEscMenu.Stretch): SHOW_ALL ajusta su diseno a la pantalla

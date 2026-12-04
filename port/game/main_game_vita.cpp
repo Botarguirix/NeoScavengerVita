@@ -1,3 +1,4 @@
+#include <ctime>
 // main_game_vita.cpp — NEO Scavenger en la Vita: el codigo original traducido (as3cpp) + runtime + backend vitaGL.
 // Primer esqueleto jugable (fase B del ROADMAP):
 //   - escenario de 960x544 (tamano real de la pantalla): el propio juego elige su diseno 800x450
@@ -216,6 +217,8 @@ int main() {
         else platform::logf("[audio] no se pudo crear el hilo: 0x%08x\n", (unsigned)ath);
     }
     double t0 = nowMs();
+    // Semilla distinta en cada arranque (Flash no repite partidas); antes std::rand() sin srand: todo igual siempre
+    as3::Math::seedRandom((uint64_t)time(nullptr) * 1000003ull ^ sceKernelGetProcessTimeWide());
     as3_init_statics();
     platform::logf("[arranque] estaticos listos en %.0f ms\n", nowMs() - t0);
     // Opcion "Stretch" del propio juego activada por defecto: ajusta su diseno a la pantalla de la Vita

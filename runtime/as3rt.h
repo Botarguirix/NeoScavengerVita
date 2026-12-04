@@ -385,27 +385,28 @@ template <class F> ScopeExit<F> onScopeExit(F f) { return ScopeExit<F>{std::move
 }
 
 // ============================================================ conversiones
+// Number.prototype.toString (ECMA-262 9.8.1, igual que AVM2): digitos minimos que recuperan el double y notacion fija
+// para 1e-6 <= |x| < 1e21 (0.000001 -> "0.000001", 1e-7 -> "1e-7", 1.5e21 -> "1.5e+21", 123456789012 entero).
 inline std::string numToString(double d) {
     if (std::isnan(d)) return "NaN";
     if (std::isinf(d)) return d < 0 ? "-Infinity" : "Infinity";
     if (d == 0) return "0";
-    if (d == std::floor(d) && std::fabs(d) < 1e21) {
-        char buf[40];
-        std::snprintf(buf, sizeof buf, "%.0f", d);
-        return buf;
+    std::string sign = d < 0 ? "-" : "";
+    char buf[64];
+    auto r = std::to_chars(buf, buf + sizeof buf, std::fabs(d), std::chars_format::scientific);
+    std::string t(buf, r.ptr);                        // "d.ddddde+XX"
+    size_t e = t.find('e');
+    std::string digs; for (size_t i = 0; i < e; i++) if (t[i] != '.') digs += t[i];
+    int k = (int)digs.size(), n = std::atoi(t.c_str() + e + 1) + 1;  // valor = 0.digs * 10^n
+    std::string out;
+    if (k <= n && n <= 21) out = digs + std::string(n - k, '0');
+    else if (0 < n && n <= 21) out = digs.substr(0, n) + "." + digs.substr(n);
+    else if (-6 < n && n <= 0) out = "0." + std::string(-n, '0') + digs;
+    else {
+        int ex = n - 1;
+        out = digs.substr(0, 1) + (k > 1 ? "." + digs.substr(1) : "") + "e" + (ex < 0 ? "-" : "+") + std::to_string(std::abs(ex));
     }
-    char buf[40];
-    auto r = std::to_chars(buf, buf + sizeof buf, d);
-    std::string s(buf, r.ptr);
-    size_t e = s.find('e');
-    if (e != std::string::npos) {  // 1e-07 -> 1e-7, 1e+21 como en AS3
-        std::string mant = s.substr(0, e), ex = s.substr(e + 1);
-        char sign = '+';
-        if (!ex.empty() && (ex[0] == '+' || ex[0] == '-')) { sign = ex[0]; ex = ex.substr(1); }
-        while (ex.size() > 1 && ex[0] == '0') ex = ex.substr(1);
-        s = mant + "e" + sign + ex;
-    }
-    return s;
+    return sign + out;
 }
 
 inline double strToNumber(const std::string& s) {
@@ -417,8 +418,12 @@ inline double strToNumber(const std::string& s) {
     if (t == "Infinity" || t == "+Infinity") return Infinity;
     if (t == "-Infinity") return -Infinity;
     char* end = nullptr;
-    double v = (t.size() > 2 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) ? (double)std::strtoull(t.c_str(), &end, 16)
-                                                                             : std::strtod(t.c_str(), &end);
+    if (t.size() > 2 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) {
+        for (size_t i = 2; i < t.size(); i++) if (!std::isxdigit((unsigned char)t[i])) return NaN;
+        return (double)std::strtoull(t.c_str(), &end, 16);
+    }
+    for (char c : t) if (!(std::isdigit((unsigned char)c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-')) return NaN;
+    double v = std::strtod(t.c_str(), &end);
     return (end && *end == 0) ? v : NaN;
 }
 
@@ -550,10 +555,29 @@ template <class T> String num_toString(T x, double radix = 10) {
         return String(out);
     }
 }
+// toFixed (ECMA-262 15.7.4.5): redondea el valor binario exacto y en empate exacto elige el n mayor (2.5 -> "3",
+// -2.5 -> "-3", 1.005 -> "1.00" porque 1.005 es 1.00499...). printf redondea los empates al par: 2.5 -> "2".
 template <class T> String num_toFixed(T x, double digits = 0) {
-    char buf[400];
-    std::snprintf(buf, sizeof buf, "%.*f", (int)digits, (double)x);
-    return String(buf);
+    double v = (double)x;
+    int f = (int)digits; if (f < 0) f = 0; if (f > 20) f = 20;
+    if (std::isnan(v)) return String("NaN");
+    if (std::fabs(v) >= 1e21 || std::isinf(v)) return String(numToString(v));
+    bool neg = v < 0; v = std::fabs(v);
+    char buf[512];
+    std::snprintf(buf, sizeof buf, "%.*f", f + 60, v);    // expansion casi exacta: decide el redondeo a mano
+    std::string t(buf);
+    size_t dot = t.find('.');
+    std::string ip = t.substr(0, dot), fp = t.substr(dot + 1);
+    std::string keep = ip + fp.substr(0, f);
+    bool up = fp[f] >= '5';                               // empate (5000...) o mas: hacia arriba
+    if (up) {
+        int i = (int)keep.size() - 1;
+        while (i >= 0 && keep[i] == '9') keep[i--] = '0';
+        if (i < 0) keep = "1" + keep; else keep[i]++;
+    }
+    size_t il = keep.size() - f;
+    std::string out = keep.substr(0, il) + (f ? "." + keep.substr(il) : "");
+    return String((neg ? "-" : "") + out);
 }
 template <class T> String num_toPrecision(T x, double p = 0) {
     if (p <= 0) return String(numToString((double)x));
@@ -986,6 +1010,26 @@ inline Any Array::__call(const std::string& n, const std::vector<Any>& a) {
     return Object::__call(n, a);
 }
 
+// Ordenacion estable que nunca se sale del vector aunque el comparador sea incoherente. std::stable_sort/std::sort
+// con un comparador que no es un orden estricto (FlxHexTile::Randomize devuelve +-1 al azar; NaN con NUMERIC) es
+// comportamiento indefinido: la insercion "sin guarda" de libstdc++ puede recorrer memoria fuera del vector.
+// Merge sort de abajo arriba: cada paso solo lee posiciones validas, sea cual sea la respuesta del comparador.
+template <class T, class L> void sortSeguro(std::vector<T>& v, size_t n, L less) {
+    if (n < 2) return;
+    std::vector<T> tmp(n);
+    T* a = v.data(); T* b = tmp.data();
+    for (size_t w = 1; w < n; w *= 2) {
+        for (size_t lo = 0; lo < n; lo += 2 * w) {
+            size_t mid = std::min(lo + w, n), hi = std::min(lo + 2 * w, n), i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) b[k++] = less(a[j], a[i]) ? a[j++] : a[i++];
+            while (i < mid) b[k++] = a[i++];
+            while (j < hi) b[k++] = a[j++];
+        }
+        std::swap(a, b);
+    }
+    if (a != v.data()) for (size_t i = 0; i < n; i++) v[i] = a[i];
+}
+
 inline Array* Array::sort(const Any& cmp, double flags) {
     bool desc = (int)flags & DESCENDING, num = (int)flags & NUMERIC, ci = (int)flags & CASEINSENSITIVE;
     auto less = [&](const Any& x, const Any& y) {
@@ -997,13 +1041,13 @@ inline Array* Array::sort(const Any& cmp, double flags) {
     };
     // AS3: los elementos undefined van al final y nunca se pasan a la funcion de comparacion
     auto mid = std::stable_partition(v.begin(), v.end(), [](const Any& x) { return !x.isUndefined(); });
-    std::stable_sort(v.begin(), mid, [&](const Any& x, const Any& y) { return desc ? less(y, x) : less(x, y); });
+    sortSeguro(v, (size_t)(mid - v.begin()), [&](const Any& x, const Any& y) { return desc ? less(y, x) : less(x, y); });
     return this;
 }
 inline Array* Array::sortOn(const Any& name, double flags) {
     std::string key = ::as3::toString(name).str();
     bool desc = (int)flags & DESCENDING, num = (int)flags & NUMERIC;
-    std::stable_sort(v.begin(), v.end(), [&](const Any& x, const Any& y) {
+    sortSeguro(v, v.size(), [&](const Any& x, const Any& y) {
         Any a = x.k == Any::Obj ? x.o->__get(key) : Any(), b = y.k == Any::Obj ? y.o->__get(key) : Any();
         bool l = num ? toNumber(a) < toNumber(b) : ::as3::toString(a).str() < ::as3::toString(b).str();
         bool g = num ? toNumber(b) < toNumber(a) : ::as3::toString(b).str() < ::as3::toString(a).str();
@@ -1012,7 +1056,7 @@ inline Array* Array::sortOn(const Any& name, double flags) {
     return this;
 }
 template <class T> Vector<T>* Vector<T>::sort(const Any& cmp) {
-    std::stable_sort(v.begin(), v.end(), [&](const T& x, const T& y) {
+    sortSeguro(v, v.size(), [&](const T& x, const T& y) {
         if (cmp.k == Any::Func) return toNumber(cmp.fn.call({Any(x), Any(y)})) < 0;
         return x < y;
     });
@@ -1306,7 +1350,20 @@ struct Math {
         ((std::isnan(toNumber(a)) ? (r = NaN) : (std::isnan(r) ? r : (r = std::min(r, toNumber(a))))), ...);
         return r;
     }
-    static double random() { return (double)std::rand() / ((double)RAND_MAX + 1.0); }
+    // Antes: std::rand(), sin semilla (cada partida igual en la Vita) y con RAND_MAX = 32767 en Windows (solo 32768
+    // valores). Flash da 53 bits y una semilla distinta en cada sesion. Generador xorshift128+ con semilla de seedRandom().
+    static double random() { return (double)(randomBits() >> 11) * (1.0 / 9007199254740992.0); }
+    static uint64_t* randomState() { static uint64_t s[2] = {0x9E3779B97F4A7C15ull, 0xBF58476D1CE4E5B9ull}; return s; }
+    static uint64_t randomBits() {
+        uint64_t* s = randomState(); uint64_t a = s[0]; const uint64_t b = s[1];
+        s[0] = b; a ^= a << 23; s[1] = a ^ b ^ (a >> 17) ^ (b >> 26); return s[1] + b;
+    }
+    static void seedRandom(uint64_t seed) {  // splitmix64 para repartir la semilla en los dos estados (nunca ambos a 0)
+        uint64_t* s = randomState();
+        for (int i = 0; i < 2; i++) { seed += 0x9E3779B97F4A7C15ull; uint64_t z = seed; z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; s[i] = z ^ (z >> 31); }
+        if (!s[0] && !s[1]) s[0] = 1;
+    }
 };
 
 // ============================================================ funciones globales (as3::fn_*)
@@ -1318,10 +1375,21 @@ template <class T> bool fn_Boolean(const T& v) { return truthy(v); }
 template <class T> bool fn_isNaN(const T& v) { return std::isnan(toNumber(v)); }
 template <class T> bool fn_isFinite(const T& v) { return std::isfinite(toNumber(v)); }
 inline double fn_parseFloat(const Any& a) {
-    std::string tmp = toString(a).str();
-    const char* p = tmp.c_str(); char* e = nullptr;
-    double d = std::strtod(p, &e);
-    return e == p ? NaN : d;
+    std::string t = toString(a).str();
+    size_t i = 0, n = t.size();
+    while (i < n && std::isspace((unsigned char)t[i])) i++;
+    size_t b = i;
+    if (i < n && (t[i] == '+' || t[i] == '-')) i++;
+    if (t.compare(i, 8, "Infinity") == 0) return t[b] == '-' ? -Infinity : Infinity;
+    size_t d0 = i; while (i < n && std::isdigit((unsigned char)t[i])) i++;
+    size_t nd = i - d0;
+    if (i < n && t[i] == '.') { i++; size_t f0 = i; while (i < n && std::isdigit((unsigned char)t[i])) i++; nd += i - f0; }
+    if (nd == 0) return NaN;
+    if (i < n && (t[i] == 'e' || t[i] == 'E')) {
+        size_t k = i + 1; if (k < n && (t[k] == '+' || t[k] == '-')) k++;
+        if (k < n && std::isdigit((unsigned char)t[k])) { while (k < n && std::isdigit((unsigned char)t[k])) k++; i = k; }
+    }
+    return std::strtod(t.substr(b, i - b).c_str(), nullptr);
 }
 inline double fn_parseInt(const String& s, double radix = 10) {
     const char* p = s.str().c_str(); char* e = nullptr;

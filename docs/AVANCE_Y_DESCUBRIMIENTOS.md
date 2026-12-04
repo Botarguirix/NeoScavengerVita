@@ -70,6 +70,36 @@ Bug del 30-11 (usuario): mapa casi todo negro, combate sin opciones «contra el 
 - En la Vita las capturas siguen fallando con este juego (`frame_unavailable`); las pruebas se leen del log. Los toques
   usan las coordenadas del arnés de PC a 960×544 con Stretch (NEW GAME en (531,131) si no hay partida guardada).
 
+## 2c. S1: auditoría del runtime contra la semántica de AS3 (04-12)
+
+Prueba nueva: `runtime/tests/test_semantica.cpp` (`tools/as3cpp/run_semantica.sh`), solo el runtime, con valores de la
+especificación calculados a mano: 92 comprobaciones, 0 fallos. Arreglado en `runtime/as3rt.h`:
+
+- **`Math.random`** era `std::rand()` sin `srand`: en la Vita **todas las partidas salían iguales** (mismo azar en cada
+  arranque) y en Windows `RAND_MAX` = 32767 (solo 32 768 valores). El juego lo usa en 128 sitios (`DM.Rand`, encuentros,
+  botín, combate). Ahora: xorshift128+ de 53 bits con `Math::seedRandom`. La Vita siembra con el reloj; el arnés de PC con
+  una semilla fija (1) para que los guiones sean reproducibles, o `NEOS_SEED=<n>` / `NEOS_SEED=reloj`.
+- **Ordenar con un comparador incoherente podía salirse del vector.** `FlxHexTile::Randomize` devuelve ±1 al azar y se usa
+  como comparador de `sort`; con `std::stable_sort` eso es comportamiento indefinido (la inserción sin guarda de libstdc++
+  puede leer fuera del vector). Ahora `sortSeguro` (merge sort de abajo arriba) para `Array.sort`, `sortOn` y `Vector.sort`.
+- **`Number → String`**: notación fija de ECMA-262 para 1e-6 ≤ |x| < 1e21 (antes, `to_chars` daba «1e-06» o «1e+20»).
+  Importa más de lo que parece: el juego ordena con `sortOn("m_fPriority")`, `m_fOrder`, `m_fProbability`… **sin**
+  `NUMERIC`, o sea comparando las cadenas, como en Flash («10» antes que «9»).
+- **`toFixed`**: el empate exacto sube (2.5 → «3», 1.125 → «1.13»); `printf` redondeaba al par.
+- **`Number("…")` y `parseFloat`** ya no aceptan `inf`, `nan` ni flotantes hexadecimales de C; `parseFloat` lee el prefijo
+  decimal como AS3 («1e» → 1, «0x10» → 0).
+
+Revisado y correcto: `Math.round` (floor(x+0.5)), conversión a `int`/`uint` (módulo 2³²), `"".split(",")`, `sort` por
+defecto como cadenas, `undefined` al final, `Vector.<int>.indexOf`. Pendiente, de poco riesgo (el juego no lo usa o no
+llega): objeto == primitivo y objeto + número (AS3 usa ToPrimitive; el runtime da false/NaN), `Date` como número fuera de
+`getTime`, `toPrecision`/`toExponential` (0 usos), `sortOn` con varios campos o `CASEINSENSITIVE` (0 usos). **Diferencia
+conocida**: `Array.sort` de Flash es un quicksort no estable; con empates el orden puede no coincidir con el original, y
+el comparador al azar consume un número distinto de llamadas a `Math.random`.
+
+Comprobado: guiones de PC 13 (Dogman en la instalación) y 14 (combate del Dogman en (21,164), 10 opciones) iguales que
+antes; en la Vita (`tools/vita/probar_s1.sh`) partida nueva y cuatro turnos sin errores. El primer clima de la partida
+salía siempre 44,8 °F en la Vita; con la semilla nueva salió 73,4 °F (y sin combate en esos turnos: azar real).
+
 ## 3. Descubrimientos técnicos
 
 ### Memoria
