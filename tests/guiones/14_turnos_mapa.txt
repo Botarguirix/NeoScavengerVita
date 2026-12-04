@@ -1,0 +1,56 @@
+# Igual que tools/vita/probar_fecha.sh partida: NEW GAME (NEOS_CX=531 NEOS_CY=131) -> habilidades -> ventana -> mapa,
+# y seis turnos moviendose al este y terminando turno. 960x544 con Stretch. En la Vita (04-12) salio un combate
+# contra un Feral Dog sin ninguna opcion.
+click 112 34
+wait 90
+click 185 58
+wait 90
+click 480 188
+wait 240
+click 480 188
+wait 750
+click 95 265
+wait 120
+click 480 300
+wait 180
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 600
+click 755 273
+wait 750
+shot t0_mapa
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t1
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t2
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t3
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t4
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t5
+click 680 190
+wait 360
+click 920 15
+wait 750
+shot t6

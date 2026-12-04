@@ -1,0 +1,38 @@
+# Combate inicial: habilidades Melee + Strong -> encuentro de la instalacion -> "Prepare to fight" -> turnos de combate.
+# Coordenadas 960x544 con la opcion Stretch (NEOS_W=960 NEOS_H=544 NEOS_STRETCH=1 NEOS_CX=531 NEOS_CY=131).
+# Melee y Strong
+click 329 34
+wait 10
+click 112 82
+wait 10
+shot c00_habilidades
+# Confirm y renunciar a los puntos sobrantes
+click 480 188
+wait 30
+click 480 188
+wait 120
+shot c01_encuentro
+# Coger la carta Melee ("Prepare to fight it!") y dejarla en la caja de eleccion
+click 148 241
+raton
+move 480 300
+click 480 300
+raton
+wait 20
+shot c02_opcion
+click 755 273
+wait 90
+estado
+shot c03_tras_confirmar
+click 755 273
+wait 90
+shot c04
+click 755 273
+wait 90
+shot c05
+click 755 273
+wait 90
+shot c06
+click 755 273
+wait 90
+shot c07

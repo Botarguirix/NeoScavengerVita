@@ -1,0 +1,9 @@
+wait 120
+click 780 310
+wait 150
+estado
+shot u06_mover_este
+click 30 260
+wait 200
+estado
+shot u07_fin_turno

@@ -738,8 +738,12 @@ template <class T> struct Vector : VectorBase {
         return r;
     }
     // AS3: el argumento se convierte primero al tipo del vector (p. ej. un uint 0xFFCC0000 buscado en Vector.<int> = -3407872)
+    // Tambien un objeto: Vector.<int>.indexOf(objeto) busca int(objeto) = 0 (NaN -> 0). El juego lo hace en
+    // BattleMove.IsAvailable (m_vHexTypes.indexOf(tilHex), con m_vHexTypes = [0] al leer un vHexTypes vacio): sin esta
+    // conversion se descartaban Search y los demas movimientos contra un enemigo no visto (combate sin opciones, 04-12).
     template <class X> static auto asElem(const X& x) {
         if constexpr (std::is_arithmetic<T>::value && std::is_arithmetic<X>::value) return fromAny<T>(Any((double)x));
+        else if constexpr (std::is_arithmetic<T>::value) return fromAny<T>(Any(x));
         else return x;
     }
     template <class X> int32_t indexOf(const X& x, double from = 0) const { auto xe = asElem(x); for (size_t i = from < 0 ? 0 : (size_t)from; i < v.size(); i++) if (sameVal(v[i], xe)) return (int32_t)i; return -1; }
@@ -1407,8 +1411,32 @@ struct Date : Object {
         setTime((double)std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
     }
     void __construct(double ms) { setTime(ms); }
-    void __construct(const String&) { setTime(NaN); }  // el juego no parsea fechas de texto
-    void __construct(const Any& a) { if (a.k == Any::Str) setTime(NaN); else setTime(toNumber(a)); }
+    // AS3 lee fechas de texto. El juego lo usa en PlayState: objDate = new Date(objStartDate.toString()). Antes esto daba
+    // NaN: fecha y temperatura NaN, y el jugador acababa con "Sweating" y "Heat stroke" de noche (bug del 30-11-2026).
+    void __construct(const String& s) { setTime(parse(s.str())); }
+    void __construct(const Any& a) { if (a.k == Any::Str) setTime(parse(::as3::toString(a).str())); else setTime(toNumber(a)); }
+    // Formatos: el de toString() ("Sun Sep 14 06:00:00 GMT+0000 2031", el dia de la semana es opcional),
+    // "2031/09/14 06:00:00" y "Sep 14 2031 06:00:00". La zona horaria se ignora: el runtime trabaja en UTC (offset 0).
+    static double parse(const std::string& s) {
+        static const char* kMeses[12] = {"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
+        std::vector<std::string> tok; std::string cur;
+        for (char c : s) { if (c == ' ' || c == ',' || c == '\t') { if (!cur.empty()) tok.push_back(cur), cur.clear(); } else cur += c; }
+        if (!cur.empty()) tok.push_back(cur);
+        double y = NaN, mo = NaN, d = NaN, h = 0, mi = 0, se = 0;
+        for (auto& t : tok) {
+            if (t.size() >= 3 && std::isalpha((unsigned char)t[0])) {
+                for (int i = 0; i < 12; i++) if (t.compare(0, 3, kMeses[i]) == 0) mo = i;
+                continue;  // dia de la semana, "GMT+0000", "UTC"...
+            }
+            if (t.find(':') != std::string::npos) { std::sscanf(t.c_str(), "%lf:%lf:%lf", &h, &mi, &se); continue; }
+            if (t.find('/') != std::string::npos) { double a = NaN, b = NaN, c = NaN; if (std::sscanf(t.c_str(), "%lf/%lf/%lf", &a, &b, &c) == 3) { y = a; mo = b - 1; d = c; } continue; }
+            char* e = nullptr; double v = std::strtod(t.c_str(), &e);
+            if (e == t.c_str() || *e) continue;
+            if (std::isnan(d) && v >= 1 && v <= 31 && !std::isnan(mo)) d = v; else y = v;
+        }
+        if (std::isnan(y) || std::isnan(mo) || std::isnan(d)) return NaN;
+        Date t; t.__construct(y, mo, d, h, mi, se, 0); return t.getTime();
+    }
     void __construct(const Any& y, const Any& mo, const Any& d = Any(1.0), const Any& h = Any(0.0), const Any& mi = Any(0.0), const Any& s = Any(0.0), const Any& ms = Any(0.0)) {
         __construct(toNumber(y), toNumber(mo), toNumber(d), toNumber(h), toNumber(mi), toNumber(s), toNumber(ms));
     }
@@ -1440,7 +1468,16 @@ struct Date : Object {
         Date t; t.__construct(y, mo, d, h, mi, s, ms); return t.getTime();
     }
     static double now() { Date t; t.__construct(); return t.getTime(); }
-    String toString() { return String(std::to_string((long long)getTime())); }
+    String toString() {  // formato de Flash: "Sun Sep 14 06:00:00 GMT+0000 2031"
+        if (std::isnan(getTime())) return String("Invalid Date");
+        static const char* kDias[7] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+        static const char* kMeses[12] = {"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
+        normalize();
+        char b[64];
+        std::snprintf(b, sizeof b, "%s %s %d %02d:%02d:%02d GMT+0000 %d", kDias[(int)getDay()], kMeses[(int)month], (int)date,
+                      (int)hours, (int)minutes, (int)seconds, (int)fullYear);
+        return String(b);
+    }
     Date* clone() { Date* d = new Date(); d->setTime(getTime()); return d; }
 };
 struct Error : Object {

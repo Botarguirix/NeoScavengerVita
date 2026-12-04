@@ -39,6 +39,37 @@ Actualizado: 30-11-2026. El plan por pasos está en [../ROADMAP.md](../ROADMAP.m
   log; y justo antes del guardado el log registra una pulsación del botón ✕, no un toque del guion.
 - Al volver al menú: un fotograma de 1,6 s (1,0 s de lógica del juego + 0,39 s del recolector).
 
+## 2b. Mapa negro, golpe de calor y combate «contra el terreno» (04-12): la fecha era NaN
+
+Bug del 30-11 (usuario): mapa casi todo negro, combate sin opciones «contra el terreno». Con su partida en PC:
+
+- **Causa raíz:** `PlayState` hace `objDate = new Date(objStartDate.toString())`. El runtime no leía fechas de texto
+  (`Date(String)` daba NaN, con el comentario falso «el juego no parsea fechas de texto») y `toString()` devolvía los
+  milisegundos. Con la fecha NaN: la hora del día se queda en noche (luz 0,15 × visión 2 = alcance 0,3: solo se ve el
+  hexágono propio, los enemigos no se ven), y la temperatura del aire es NaN, así que en `Creature.Exposure` la
+  comparación `NaN < x` es falsa, el núcleo sube 1,16 °F por hora sin tope y salen «Sweating» y «Heat stroke» de noche.
+- **Arreglo:** `runtime/as3rt.h`: `Date::toString()` con el formato de Flash y `Date::parse` para leerlo.
+- **Comprobado contra la fórmula, calculada aparte en Python:** sept. 6:00 → 71,6 °F (rango esperado 26,6–85,1);
+  7:00 → 67,1 °F (rango tras la mezcla 65,3–74,0); núcleo 98,60 → 97,45 °F (esperado 97,45). Tras terminar turno es de
+  día y se ven los hexágonos vecinos.
+- **Las partidas guardadas con la fecha rota no se recuperan:** guardan las horas jugadas como NaN y al cargarlas la
+  fecha vuelve a ser NaN. Hay que empezar partida nueva.
+- **Combate sin opciones (segunda causa, independiente):** reproducido en la Vita (Feral Dog) y en PC (Dogman, guion
+  `14_turnos_mapa.txt`): par de combate correcto pero 0 movimientos. El enemigo aún no se ve («?», de ahí lo de «contra
+  el terreno», que es normal en el original). Los movimientos para un enemigo oculto (Search, esperar, esconderse…) se
+  descartaban en `BattleMove.IsAvailable` por `m_vHexTypes.indexOf(param1.tilHex) < 0`: al leer un `vHexTypes` vacío,
+  `"".split(",")` deja un elemento (0), y en Flash `Vector.<int>.indexOf(objeto)` convierte el objeto a `int` (NaN → 0),
+  así que lo encuentra. El runtime comparaba el objeto tal cual. Arreglo en `Vector::asElem` (`runtime/as3rt.h`): en un
+  vector numérico, cualquier argumento se convierte al tipo del vector. Resultado: 5 opciones en el mismo combate.
+- **Registro de diagnóstico** (`DIAG` en `tools/as3cpp/as3cpp.py`, sin tocar la lógica ni el azar): líneas `[enc]`
+  (encuentro aplicado), `[combate]` (combatientes, pares de combate, opciones generadas y mostradas) y `[temp]`
+  (clima y exposición del jugador). Si vuelve a salir un combate sin opciones, el log dice por qué.
+- Guiones: `tests/guiones/12_partida_usuario.txt` (CONTINUE con `NEOS_CX=752 NEOS_CY=55`, a 1360×768) y
+  `13_combate_inicial.txt` (Melee + Strong, «Prepare to fight it!», a 960×544 con Stretch), `14_turnos_mapa.txt`
+  (partida nueva y seis turnos; provoca el combate del Dogman) y en la Vita `tools/vita/probar_fecha.sh`.
+- En la Vita las capturas siguen fallando con este juego (`frame_unavailable`); las pruebas se leen del log. Los toques
+  usan las coordenadas del arnés de PC a 960×544 con Stretch (NEW GAME en (531,131) si no hay partida guardada).
+
 ## 3. Descubrimientos técnicos
 
 ### Memoria

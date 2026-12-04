@@ -2037,19 +2037,60 @@ class Emitter:
         mfn = re.search(r"(\w+)::(\w+)\(", head)
         self.curfn = mfn.group(2) if mfn else "?"
         L = [head, "{"]
+        diag = DIAG.get(f"{mfn.group(1)}.{mfn.group(2)}", {}) if mfn else {}
         if mfn:
             L.append(f'    AS3_FN("{mfn.group(1)}.{mfn.group(2)}");')
         for n, t in hoisted:
             cx.scope[n] = t
             L.append(f"    {self.ctype(t)} {mangle(n)} = {self.default(t) if t not in ('*', None) else 'as3::undefined'};")
         L += pre
+        if "inicio" in diag:
+            L.append(diag["inicio"])
         inner = self.st(body, cx, 0, ret_t=ret)
         L += inner[1:-1]
+        if "fin" in diag and ret in ("void", None):
+            L.append(diag["fin"])
         if ret not in ("void", None):
             L.append(f"    return {self.default(ret) if ret not in ('*',) else 'as3::undefined'};")
         L.append("}")
         L.append("")
         return L
+
+
+# Registro de diagnostico (no cambia la logica): lineas [enc]/[combate] en el log para depurar en la consola sin trazas.
+# Se inserta al principio ("inicio") o al final natural de un metodo void ("fin"). Pedido el 04-12-2026 tras el bug
+# "combate contra el terreno sin opciones" que no se pudo reproducir con la partida del usuario.
+_DIAG_NOMBRE = "static auto __nom = [](Creature* c) -> std::string { return c ? c->get_Name().str() : std::string(\"(nulo)\"); };"
+DIAG = {
+    "DM.ApplyEncounter": {"inicio":
+        '    platform::logf("[enc] aplicar encuentro %u \'%s\'\\n", param1 ? (unsigned)param1->m_nID : 0u, param1 ? param1->m_strName.str().c_str() : "(nulo)");'},
+    "Battle.__construct": {"fin":
+        '    { ' + _DIAG_NOMBRE + ' std::string l; uint32_t n = this->vCombatants ? (uint32_t)this->vCombatants->get_length() : 0u;'
+        ' for (const as3::Any& it : as3::eachValue(this->vCombatants)) { if (!l.empty()) l += ", "; l += __nom(as3::cast<Creature>(it)); }'
+        ' platform::logf("[combate] nuevo combate en (%g,%g): %u combatientes [%s]\\n", this->tilHex && this->tilHex->m_ptHexCoords ? (double)this->tilHex->m_ptHexCoords->x : -1.0,'
+        ' this->tilHex && this->tilHex->m_ptHexCoords ? (double)this->tilHex->m_ptHexCoords->y : -1.0, n, l.c_str()); }'},
+    "Battle.GetCreatureOptions": {"fin":
+        '    if (as3::is<Player>(param1)) { ' + _DIAG_NOMBRE + ' int np = 0, propios = 0;'
+        ' for (const as3::Any& it : as3::eachValue(param1->m_dictCombatPairs)) { CombatPair* cp = as3::cast<CombatPair>(it); np++; if (cp && cp->m_objBattle == this) propios++;'
+        ' platform::logf("[combate]   par vs %s: %s, %u movimientos, %u objetos\\n", cp ? __nom(cp->sprThem).c_str() : "(nulo)", cp && cp->m_objBattle == this ? "este combate" : "OTRO combate",'
+        ' cp && cp->vAllMoves ? (unsigned)cp->vAllMoves->get_length() : 0u, cp && cp->vAllItems ? (unsigned)cp->vAllItems->get_length() : 0u); }'
+        ' platform::logf("[combate] opciones de %s: %d pares (%d de este combate); ultimo par recorrido %s\\n", __nom(param1).c_str(), np, propios,'
+        ' _loc5_ ? (_loc5_->m_objBattle == this ? "de este combate" : "de OTRO combate (no se generan opciones)") : "nulo"); }'},
+    "GUIBattleScreen.SetBattle": {"fin":
+        '    { ' + _DIAG_NOMBRE + ' platform::logf("[combate] pantalla: %u combatientes, objetivo %s\\n",'
+        ' this->m_tilHex && this->m_tilHex->m_objBattle ? (unsigned)this->m_tilHex->m_objBattle->NumberCombatants() : 0u, __nom(this->sprCurrentTarget).c_str()); }'},
+    "Creature.Exposure": {
+        "inicio": '    double __diagCore0 = this->fCoreTemp;',
+        "fin": '    if (as3::is<Player>(this)) platform::logf("[temp] exposicion %gh: aire %.1fF, nucleo %.2f -> %.2fF, aislamiento %g, seguro %.1f..%.1fF, recalentar %g/h\\n",'
+               ' (double)param1, param2 ? (double)param2->fTemp : -999.0, __diagCore0, (double)this->fCoreTemp, (double)this->fBodyInsulation,'
+               ' (double)this->fAdjMinSafeTemp, (double)this->fAdjMaxSafeTemp, (double)this->fPassiveRewarmPerHour);'},
+    "WeatherNode.UpdateWeather": {"fin":
+        '    platform::logf("[temp] clima: mes %g hora %g -> aire %.1fF\\n", (double)param1->getMonth(), (double)param1->getHours(),'
+        ' this->objWeatherLast ? (double)this->objWeatherLast->fTemp : -999.0);'},
+    "GUIInventory.UpdateCombatItems": {"inicio":
+        '    { CombatPair* cp = this->grpBattleLayer ? this->grpBattleLayer->get_CurrentCombatPair() : nullptr;'
+        ' platform::logf("[combate] opciones mostradas: %s\\n", cp ? std::to_string(cp->vAllItems ? (unsigned)cp->vAllItems->get_length() : 0u).c_str() : "ninguna (sin par actual)"); }'},
+}
 
 
 # Campos BitmapData de los que el objeto es el unico dueno (comprobado en el codigo de Flixel). Flash los liberaba con su
