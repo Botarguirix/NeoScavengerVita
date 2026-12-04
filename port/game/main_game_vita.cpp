@@ -9,6 +9,8 @@
 //   - 60 fps (kVblanksPorFotograma); log con [perf], [memoria] y etiquetas de cuello de botella
 #include <psp2/ctrl.h>
 #include <psp2/display.h>
+#include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
 #include <psp2/kernel/clib.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
@@ -54,6 +56,40 @@ static const unsigned kVblanksPorFotograma = 1;  // 1 = 60 fps, 2 = 30 fps
 static const float kStickDead = 0.37f, kStickOuter = 0.89f;  // stick izquierdo; medidas del 30-11 mas abajo
 
 static double nowMs() { return sceKernelGetProcessTimeWide() / 1000.0; }
+
+// ---- S2: captura de pantalla propia. La del agente (vita-agent "screen capture") falla con este juego: el sistema
+// responde SCE_DISPLAY_ERROR_NO_PIXEL_DATA. Para pedirla se crea ux0:data/neoscavvita/captura.pedir; si tiene texto,
+// es el nombre del archivo. El juego lee el fotograma que acaba de dibujar (glReadPixels, antes de presentarlo), lo
+// guarda en capturas/<nombre>.png y borra la peticion. Se mira cada 15 fotogramas, y si no hay peticion solo cuesta
+// un getstat.
+static void capturaSiPedida(int fotograma) {
+    static const std::string pet = std::string(kDir) + "captura.pedir";
+    SceIoStat stt;
+    if (sceIoGetstat(pet.c_str(), &stt) < 0) return;
+    std::string nombre;
+    if (FILE* f = std::fopen(pet.c_str(), "rb")) {
+        char b[96] = {0}; size_t n = std::fread(b, 1, sizeof b - 1, f); std::fclose(f);
+        for (size_t i = 0; i < n; i++) { char c = b[i]; if (std::isalnum((unsigned char)c) || c == '_' || c == '-') nombre += c; }
+    }
+    if (nombre.empty()) nombre = "f" + std::to_string(fotograma);
+    sceIoRemove(pet.c_str());
+    double t = nowMs();
+    std::vector<uint32_t> rgba((size_t)W * H), argb((size_t)W * H);
+    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    // OpenGL entrega las filas de abajo arriba; el PNG va de arriba abajo. Bytes R,G,B,A -> 0xFFRRGGBB.
+    for (int y = 0; y < H; y++) {
+        const uint32_t* src = &rgba[(size_t)(H - 1 - y) * W];
+        uint32_t* dst = &argb[(size_t)y * W];
+        for (int x = 0; x < W; x++) { uint32_t c = src[x]; dst[x] = 0xFF000000u | (c & 0xFFu) << 16 | (c & 0xFF00u) | (c >> 16 & 0xFFu); }
+    }
+    std::string dir = std::string(kDir) + "capturas";
+    sceIoMkdir(dir.c_str(), 0777);
+    std::string ruta = dir + "/" + nombre + ".png", datos = png::encode(W, H, argb);
+    bool ok = false;
+    if (FILE* f = std::fopen(ruta.c_str(), "wb")) { ok = std::fwrite(datos.data(), 1, datos.size(), f) == datos.size(); std::fclose(f); }
+    platform::logf("[captura] %s %s (%u KB, %.0f ms, fotograma %d)\n", ok ? "guardada" : "NO se pudo guardar", ruta.c_str(),
+                   (unsigned)(datos.size() / 1024), nowMs() - t, fotograma);
+}
 
 static void memReport(const char* tag) {
     SceKernelFreeMemorySizeInfo info{};
@@ -433,6 +469,7 @@ int main() {
         }
         double f3 = nowMs();
         if (f3 - f1 > 1000) platform::logf("[lento] dibujo %.0f ms (preparar %.0f, GPU/subidas %.0f)\n", f3 - f1, f2 - f1, f3 - f2);
+        if (totalFrames % 15 == 0) capturaSiPedida(totalFrames);  // antes de presentar: el bufer trasero aun tiene el fotograma
         vglSwapBuffers(GL_FALSE);
         // 60 fps (1 vblank por fotograma): el juego declara nFPS = 60 y Flixel avanza en pasos de 1/60 s; a 30 fps hacia
         // dos pasos de logica por cada fotograma dibujado

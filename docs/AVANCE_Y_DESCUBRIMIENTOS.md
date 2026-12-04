@@ -126,6 +126,20 @@ todos los movimientos exigen no tener Fallen/Recovering/Stunned/Distracted (143�
 Dogman dejó al jugador así (en el original también se pasa el turno sin opciones). Para salir de dudas, `[combate] sin
 opciones; estados de …` lista ahora las condiciones del jugador cuando no tiene ninguna opción.
 
+## 2d. S2: capturas de la Vita hechas por el propio juego (04-12)
+
+La captura del agente (`screen capture`) falla con este juego: el sistema responde `SCE_DISPLAY_ERROR_NO_PIXEL_DATA`
+(`frame_unavailable`). Ahora el juego mira cada 15 fotogramas si existe `ux0:data/neoscavvita/captura.pedir`; si existe,
+lee el fotograma recién dibujado con `glReadPixels` (antes de `vglSwapBuffers`), lo guarda como PNG en `capturas/<nombre>.png`
+(el nombre es el texto del archivo de petición) y borra la petición. Tarda unos 0,8–1,2 s (sobre todo comprimir el PNG),
+así que en ese fotograma hay un tirón: solo para pruebas. `tools/vita/captura.sh <nombre>` lo hace todo desde WSL. La
+subida de la petición a veces devuelve error aunque llega, así que el script no se fía del código: espera a ver la captura.
+Primera prueba (`probar_captura.sh cap1`): menú, habilidades, despertar, respuesta y mapa, correctos de orientación y color.
+
+**Vita compartida.** La Vita la usa también el port de Rivals of Aether (otra sesión, en otra máquina). Los scripts cargan
+`tools/vita/guardia.sh`: cerrojo `flock ~/vita-agent.lock` y `vita_libre`, que no lanza, cierra ni instala si hay abierto
+un título que no sea NEOS00001 (`app launch` cerraría el juego del otro). La Vita marca la hora en UTC (aquí UTC−6).
+
 ## 3. Descubrimientos técnicos
 
 ### Memoria
